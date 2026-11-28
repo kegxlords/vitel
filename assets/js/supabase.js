@@ -5,8 +5,8 @@
 (function () {
 
   // ── EDIT THESE TWO LINES ──────────────────────────────────────────────────
-  var SUPABASE_URL  = "https://ihsyblusjoagcrfxqceb.supabase.co";     // https://xxxx.supabase.co
-  var SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imloc3libHVzam9hZ2NyZnhxY2ViIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2MjM4MzQsImV4cCI6MjA5ODE5OTgzNH0.zLrUqYgzAcEec4v40cNc2-MZcoOk83salJj68T9Qnvc"; // eyJhbGci...
+  var SUPABASE_URL  = "https://pidabyudcwwcpmfnujmd.supabase.co";     // https://xxxx.supabase.co
+  var SUPABASE_ANON = "sb_publishable_0Y_hR6lou5Vi26PItFhYrQ_rtF9nGIK"; // eyJhbGci...
   // ──────────────────────────────────────────────────────────────────────────
 
   var url  = SUPABASE_URL;
