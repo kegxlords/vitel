@@ -1,0 +1,184 @@
+/* Vitel Dark Theme — shared palette and page-specific contrast fixes */
+:root {
+  color-scheme: dark;
+  --bg: #080D18;
+  --card: #111827;
+  --white: #0D1422;
+  --text: #F1F5F9;
+  --text2: #CBD5E1;
+  --muted: #94A3B8;
+  --border: #273449;
+  --purple: #B49BFF;
+  --purple-dark: #9B78F5;
+  --purple-mid: #C6B5FF;
+  --purple-light: #261D3D;
+  --sky: #55C7F5;
+  --sky-dark: #36A9D8;
+  --sky-mid: #8AD9FA;
+  --sky-light: #122A38;
+  --success: #34D399;
+  --warning: #FBBF24;
+  --danger: #FB7185;
+  --success-soft: rgba(16, 185, 129, .14);
+  --warning-soft: rgba(245, 158, 11, .14);
+  --danger-soft: rgba(244, 63, 94, .14);
+  --surface-2: #151F30;
+  --input-bg: #0B1220;
+  --brand-gradient: linear-gradient(135deg, #6D28D9 0%, #075985 100%);
+  --shadow: 0 6px 24px rgba(0, 0, 0, .24);
+  --shadow-md: 0 14px 38px rgba(0, 0, 0, .34);
+}
+
+html, body {
+  background: var(--bg) !important;
+  color: var(--text);
+}
+body { scrollbar-color: #344258 var(--bg); }
+::selection { color: #fff; background: #6D28D9; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: #344258; border-radius: 99px; }
+:focus-visible { outline: 2px solid var(--sky); outline-offset: 3px; }
+
+/* Shared chrome and surfaces */
+.topbar, .bottom-nav {
+  background: rgba(13, 20, 34, .96);
+  border-color: var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.back-btn, .icon-btn, .btn-ghost { background: var(--surface-2); color: var(--text2); }
+.card, .menu-group, .stat-box, .product-card, .list-item, .quick-item,
+.method-card, .up-card, .deposits-card, .saved-card, .vip-progress,
+.strip-card, .modal-box, .form-section, .bc-item {
+  background-color: var(--card);
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+.menu-item, .list-item, .info-row, .member-item, .msg-item, .notif-item,
+.contact-item, .up-header, .product-footer { border-color: var(--border); }
+.menu-item:active, .msg-item:hover { background: var(--surface-2); }
+.menu-icon.green, .pill-green, .status-active, .status-done,
+.alert-success, .a-success, .s-completed, .s-approved,
+.mb-paystack, .sb-success {
+  background: var(--success-soft) !important;
+  color: #6EE7B7 !important;
+}
+.menu-icon.orange, .pill-orange, .s-pending, .sb-pending, .mb-manual {
+  background: var(--warning-soft) !important;
+  color: #FCD34D !important;
+}
+.menu-icon.red, .pill-red, .alert-error, .a-error, .s-rejected, .sb-failed {
+  background: var(--danger-soft) !important;
+  color: #FDA4AF !important;
+}
+.pill-purple, .balance-pill, .copy-btn, .vip-tier.unlocked,
+.ref-box, .notif-icon, .mb-ipayng {
+  background: rgba(139, 92, 246, .16);
+  color: #C4B5FD;
+}
+.pill-sky, .alert-info {
+  background: rgba(14, 165, 233, .15);
+  color: #7DD3FC;
+}
+.vip-0 { background: var(--surface-2); color: var(--muted); }
+.vip-1, .vip-2, .vip-3, .vip-4 { color: #fff; }
+.alert-warn { background: var(--warning-soft); color: #FCD34D; }
+
+/* Inputs and native controls */
+input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select, textarea {
+  color-scheme: dark;
+  color: var(--text);
+  background-color: var(--input-bg);
+  border-color: var(--border);
+}
+input::placeholder, textarea::placeholder { color: #8291A7; opacity: 1; }
+select option { color: var(--text); background: var(--card); }
+input:focus, select:focus, textarea:focus { border-color: var(--purple) !important; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--purple); }
+
+/* Consistent, high-contrast brand panels and primary actions */
+.page-header, .product-header, .auth-hero, .hero, .gift-hero,
+.salary-hero, .checkin-card, .wallet-card, .collect-hero,
+.profile-hero, .ref-hero, .bal-card, .dc-header,
+.btn-primary, .btn-purple, .btn-sky, .send-btn,
+.btn:not(.btn-outline):not(.btn-ghost):not(.btn-danger) {
+  background: var(--brand-gradient) !important;
+  color: #fff;
+}
+.btn-danger { background: #BE123C !important; color: #fff !important; }
+.tab.on, .ltab.on, .htab.on, .amt-chip.on {
+  background: #6D28D9 !important;
+  border-color: #8B5CF6 !important;
+  color: #fff !important;
+}
+
+/* Public and informational pages */
+body > div[style*="background:#F1F5F9"],
+body > div[style*="background: #F1F5F9"] { background: var(--bg) !important; }
+.topbar { color: var(--text); }
+.back-btn { color: var(--text); }
+.section-card, .contact-card, .form-card, .change-password-card {
+  background: var(--card) !important;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.sc-header { background: linear-gradient(135deg, #171D31, #121C2D) !important; border-color: var(--border) !important; }
+.sc-title, .topbar-title, .form-title, .card-title, .auth-title, .title { color: var(--text) !important; }
+.sc-body p, .feature-list li, .hours-day, .field label, .tips ul li { color: var(--text2) !important; }
+.stat-item { background: var(--surface-2) !important; }
+.stat-val, .hours-title, .hours-time, .invest-note strong, .tips-title { color: var(--purple) !important; }
+.stat-lbl, .ci-sub, .sub, .switch, .auth-sub, .auth-switch, .card-sub { color: var(--muted) !important; }
+.invest-note, .hours-card, .tips {
+  background: linear-gradient(135deg, rgba(139, 92, 246, .13), rgba(14, 165, 233, .10)) !important;
+  border-color: rgba(148, 163, 184, .18) !important;
+}
+.invest-note p { color: var(--text2) !important; }
+.net-mtn { background: rgba(234, 179, 8, .16) !important; color: #FDE68A !important; }
+.net-airtel { background: rgba(239, 68, 68, .15) !important; color: #FDA4AF !important; }
+.net-glo { background: rgba(16, 185, 129, .14) !important; color: #6EE7B7 !important; }
+.net-9mob { background: rgba(14, 165, 233, .15) !important; color: #7DD3FC !important; }
+.ci-purple { background: rgba(139, 92, 246, .16) !important; }
+.ci-green { background: rgba(16, 185, 129, .14) !important; }
+.ci-blue { background: rgba(14, 165, 233, .15) !important; }
+.ci-orange { background: rgba(245, 158, 11, .14) !important; }
+.a-success { color: #6EE7B7 !important; }
+.a-error { color: #FDA4AF !important; }
+.ref-box { color: #C4B5FD !important; }
+
+/* App-specific panels and stateful content */
+.income-strip {
+  background: linear-gradient(135deg, rgba(16, 185, 129, .16), rgba(5, 150, 105, .10)) !important;
+  border: 1px solid rgba(52, 211, 153, .20);
+}
+.income-left .lbl, .income-left .val { color: #6EE7B7 !important; }
+.income-claim-btn { background: #059669 !important; color: #fff !important; }
+#welcomeCard { background: var(--card) !important; border: 1px solid var(--border); color: var(--text); }
+#welcomeCard p { color: var(--text2) !important; }
+#welcomeCard > div[style*="linear-gradient"] { background: var(--brand-gradient) !important; }
+.checkin-btn, .streak-day.today, .salary-btn, .collect-btn {
+  background: var(--surface-2) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+.info-icon { background: rgba(16, 185, 129, .16) !important; }
+.notif-item.unread { background: #151D2C !important; }
+.vip-lock { background: linear-gradient(135deg, rgba(139, 92, 246, .17), rgba(14, 165, 233, .12)) !important; border-color: rgba(167, 139, 250, .24) !important; }
+.vip-lock h3 { color: #C4B5FD !important; }
+.vip-tier.unlocked { border-color: rgba(167, 139, 250, .62) !important; }
+.saved-card.selected { background: rgba(139, 92, 246, .16) !important; }
+.status-inactive, .bought-chip { background: var(--surface-2) !important; color: var(--muted) !important; }
+#lockedBanner { background: var(--danger-soft) !important; color: #FDA4AF !important; border-color: rgba(251, 113, 133, .3) !important; }
+#msgModal, #modal, #modalOverlay, #productModal, #welcomeOverlay { background-color: rgba(2, 6, 23, .78) !important; }
+
+/* Inactive/locked product cards retain a deliberate muted, dark treatment */
+.product-header[style*="#94A3B8"] {
+  background: linear-gradient(135deg, #334155, #475569) !important;
+}
+
+/* Keep the admin console on the same dark canvas without flattening its semantic accents */
+.admin-main { color: var(--text); }
+.admin-top, .admin-nav, .a-stat, .a-card { box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.a-stat, .a-card { border-color: #334155; }
