@@ -27,11 +27,18 @@ module.exports = async function(req, res) {
     }
     if(action==="salary-status") {
       const month = new Date().toISOString().slice(0,7);
-      const day   = new Date().getDate();
+      const day   = new Date().getUTCDate();
+      const { data:salarySettings } = await supabase.from("site_settings")
+        .select("key,value").in("key",["monthly_salary_day","monthly_salary_percent"]).limit(2);
+      const settings = Object.fromEntries((salarySettings||[]).map(s=>[s.key,s.value]));
+      const configuredDay = Number.parseInt(settings.monthly_salary_day,10);
+      const salaryDay = Number.isInteger(configuredDay)&&configuredDay>=1&&configuredDay<=31 ? configuredDay : 20;
+      const configuredRate = Number(settings.monthly_salary_percent);
+      const salaryRate = Number.isFinite(configuredRate)&&configuredRate>=0 ? configuredRate : 5;
       const { data:claim } = await supabase.from("monthly_salary_claims").select("id,amount").eq("user_id",user_id).eq("month",month).single();
 
       if(claim) {
-        return res.json({ ok:true, claimed:true, amount:claim.amount, month, can_claim:day>=5 });
+        return res.json({ ok:true, claimed:true, amount:claim.amount, month, can_claim:day>=salaryDay, salary_day:salaryDay });
       }
 
       // Not claimed yet this month — compute a LIVE estimate so the user
@@ -62,10 +69,10 @@ module.exports = async function(req, res) {
           .in("user_id", allTeamIds)
           .gte("paid_at", monthStart);
         const total = (deps||[]).reduce((s,d)=>s+Number(d.amount||0),0);
-        estimate = Math.round(total * 0.05 * 100) / 100;
+        estimate = Math.round(total * salaryRate) / 100;
       }
 
-      return res.json({ ok:true, claimed:false, amount:estimate, month, can_claim:day>=5 });
+      return res.json({ ok:true, claimed:false, amount:estimate, month, can_claim:day>=salaryDay, salary_day:salaryDay });
     }
     return res.status(400).json({ error:"Unknown action" });
   }

@@ -117,11 +117,11 @@ async function getWithdrawalGuideText() {
 function getReferralGuideText() {
   return "📋 <b>How Referrals Work on Vitel</b>\n\n" +
     "Share your referral link from the <b>Team</b> page. When someone you invite deposits, you earn instantly:\n\n" +
-    "🔹 Level 1 (Direct) → <b>20%</b>\n" +
-    "🔹 Level 2 → <b>3%</b>\n" +
-    "🔹 Level 3 → <b>2%</b>\n\n" +
+    "🔹 Level 1 (Direct) → <b>10%</b>\n" +
+    "🔹 Level 2 → <b>1%</b>\n" +
+    "🔹 Level 3 → <b>1%</b>\n\n" +
     "Rewards go 3 levels deep and land in your wallet the moment your referral's deposit is approved.\n\n" +
-    "💰 Build a big enough team and you also unlock a <b>monthly team salary</b> — 5% of your entire team's deposits, claimable on the 5th of each month!";
+    "💰 Build a big enough team and you also unlock a <b>monthly team salary</b> — 5% of your entire team's deposits, claimable on the 20th of each month!";
 }
 
 function getVipGuideText() {

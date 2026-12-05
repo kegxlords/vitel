@@ -41,7 +41,7 @@
       </div>
       <div class="info-row">
         <div class="info-icon" style="background:var(--sky-light)">📅</div>
-        <div><div style="font-size:14px;font-weight:600">Claim on the 5th</div><div style="font-size:12px;color:var(--muted)">Salary is available from the 5th of each month</div></div>
+        <div><div style="font-size:14px;font-weight:600">Claim on the 20th</div><div style="font-size:12px;color:var(--muted)">Salary is available from the 20th of each month</div></div>
       </div>
       <div class="info-row" style="border-bottom:none">
         <div class="info-icon" style="background:#D1FAE5">👥</div>
@@ -63,6 +63,7 @@
 (function(){
   var uid="";
   function waitSb(cb){if(window.sb&&window.VitelAuth){cb();return;}var t=setInterval(function(){if(window.sb&&window.VitelAuth){clearInterval(t);cb();}},50);}
+  function ordinal(n){var v=n%100;if(v>=11&&v<=13)return n+"th";switch(n%10){case 1:return n+"st";case 2:return n+"nd";case 3:return n+"rd";default:return n+"th";}}
   waitSb(async function(){
     var s=await window.VitelAuth.requireAuth(); if(!s)return;
     uid=s.user.id;
@@ -71,7 +72,8 @@
     var d=await r.json();
     var btn=document.getElementById("salaryBtn");
     var status=document.getElementById("salaryStatus");
-    var day=new Date().getDate();
+    var day=new Date().getUTCDate();
+    var claimDay=Number(d.salary_day)||20;
 
     document.getElementById("salaryAmt").textContent=window.VitelAuth.money(d.amount||0);
 
@@ -79,8 +81,8 @@
       btn.textContent="✅ Claimed for "+d.month; btn.disabled=true;
       status.textContent="Already claimed this month";
     } else if(!d.can_claim){
-      btn.textContent="Available from 5th"; btn.disabled=true;
-      status.textContent="Opens on the 5th · Today is the "+day+"th";
+      btn.textContent="Available from "+ordinal(claimDay); btn.disabled=true;
+      status.textContent="Opens on "+ordinal(claimDay)+" · Today is the "+ordinal(day);
     } else if(d.amount<=0){
       btn.textContent="No earnings yet"; btn.disabled=true;
       status.textContent="Your team has no qualifying deposits this month";
