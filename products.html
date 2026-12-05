@@ -156,7 +156,7 @@
       vi.style.display="block";
     }
 
-    var query = window.sb.from("products").select("*").eq("type",type).order("sort_order");
+    var query = window.sb.from("products").select("*").eq("type",type).in("status",["active","locked"]).order("sort_order");
     if(type==="vip") query = query.eq("vip_level",vipLevel);
     var {data:prods} = await query;
 
