@@ -368,7 +368,7 @@
     <div class="a-card">
       <div class="a-card-title">Grant Admin Access</div>
       <div style="padding:14px">
-        <div class="a-field"><label class="a-label">User ID or Email</label><input class="a-input" id="adminUserId" placeholder="Enter user ID"/></div>
+        <div class="a-field"><label class="a-label">User ID or Email</label><input class="a-input" id="adminUserId" placeholder="Enter user ID or email"/></div>
         <button onclick="grantAdmin()" style="width:100%;padding:11px;border-radius:10px;border:none;background:rgba(239,68,68,.15);color:#f87171;font-weight:700;font-size:14px;cursor:pointer">Grant Admin Access</button>
       </div>
     </div>
@@ -416,7 +416,22 @@
 <script src="../assets/js/auth.js" defer></script>
 <script>
 (function(){
-  var adminId="", allUsers=[], depFilter="pending", wFilter="pending";
+  var adminId="", allUsers=[], allProductsById={}, depFilter="pending", wFilter="pending";
+
+  // Attach the signed-in user's access token to admin API requests. The API
+  // verifies it with Supabase and derives the admin identity from that token.
+  var nativeFetch=window.fetch.bind(window);
+  window.fetch=async function(input,options){
+    if(typeof input==="string" && input.indexOf("/api/admin")===0){
+      options=options||{};
+      var headers=new Headers(options.headers||{});
+      var sessionResult=await window.sb.auth.getSession();
+      var accessToken=sessionResult.data?.session?.access_token;
+      if(accessToken) headers.set("Authorization","Bearer "+accessToken);
+      options.headers=headers;
+    }
+    return nativeFetch(input,options);
+  };
 
   function waitSb(cb){if(window.sb&&window.VitelAuth){cb();return;}var t=setInterval(function(){if(window.sb&&window.VitelAuth){clearInterval(t);cb();}},50);}
 
@@ -593,6 +608,8 @@
     var r=await fetch("/api/admin?action=products&admin_id="+adminId);
     var d=await r.json();
     var prods=d.products||[];
+    allProductsById=Object.create(null);
+    prods.forEach(function(p){allProductsById[p.id]=p;});
     if(!prods.length){ el.innerHTML='<div style="text-align:center;color:#64748B;padding:24px;font-size:14px">No products yet.</div>'; return; }
     el.innerHTML=prods.map(function(p){
       var locked=p.status==="locked";
@@ -602,7 +619,7 @@
           '<div style="font-size:11px;color:#64748B;margin-top:2px">₦'+Number(p.price).toLocaleString()+' → ₦'+Number(p.daily_income).toLocaleString()+'/day × '+p.duration_days+'d</div>'+
         '</div>'+
         '<div style="display:flex;gap:6px">'+
-          '<button onclick="editProd('+JSON.stringify(p).replace(/"/g,"'")+',\''+p.id+'\')" style="padding:5px 10px;border-radius:6px;border:none;background:rgba(14,165,233,.15);color:var(--sky);font-size:11px;font-weight:700;cursor:pointer">Edit</button>'+
+          '<button onclick="editProdById(\''+p.id+'\')" style="padding:5px 10px;border-radius:6px;border:none;background:rgba(14,165,233,.15);color:var(--sky);font-size:11px;font-weight:700;cursor:pointer">Edit</button>'+
           '<button onclick="toggleProd(\''+p.id+'\',\''+p.status+'\')" style="padding:5px 10px;border-radius:6px;border:none;background:rgba(245,158,11,.1);color:#FCD34D;font-size:11px;font-weight:700;cursor:pointer">'+(locked?"Unlock":"Lock")+'</button>'+
           '<button onclick="delProd(\''+p.id+'\')" style="padding:5px 10px;border-radius:6px;border:none;background:rgba(239,68,68,.12);color:#f87171;font-size:11px;font-weight:700;cursor:pointer">Del</button>'+
         '</div>'+
@@ -623,6 +640,12 @@
     document.getElementById("pdesc").value=p.description||"";
     toggleVipField();
     window.scrollTo({top:0,behavior:"smooth"});
+  };
+
+  window.editProdById=function(id){
+    var product=allProductsById[id];
+    if(product) window.editProd(product,id);
+    else window.VitelAuth.toast("Product not found — refresh the list and try again");
   };
 
   window.clearForm=function(){

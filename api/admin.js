@@ -29,11 +29,26 @@ async function isAdmin(id) {
 module.exports = async function(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
   res.setHeader("Access-Control-Allow-Methods","GET,POST,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers","Content-Type");
+  res.setHeader("Access-Control-Allow-Headers","Content-Type, Authorization");
   if(req.method==="OPTIONS") return res.status(200).end();
 
   const action = req.query.action;
-  const admin_id = req.method==="GET" ? req.query.admin_id : req.body?.admin_id;
+  const authorization = req.headers?.authorization || req.headers?.Authorization || "";
+  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+  if(!tokenMatch) return res.status(401).json({ error:"Authentication required" });
+
+  let user;
+  try {
+    const { data, error } = await supabase.auth.getUser(tokenMatch[1]);
+    if(error || !data?.user) return res.status(401).json({ error:"Invalid or expired session" });
+    user = data.user;
+  } catch(e) {
+    return res.status(401).json({ error:"Invalid or expired session" });
+  }
+
+  // Never trust an admin ID supplied by the browser; derive the actor from
+  // the signed, verified Supabase access token instead.
+  const admin_id = user.id;
   if(!await isAdmin(admin_id)) return res.status(403).json({ error:"Unauthorized" });
 
   // ── GETs ──────────────────────────────────────────────────────────────────
@@ -294,7 +309,11 @@ module.exports = async function(req, res) {
 
   if(action==="set-admin") {
     const { target_user_id, is_admin } = req.body;
-    const { error } = await supabase.from("profiles").update({ is_admin:!!is_admin }).eq("id",target_user_id);
+    if(!target_user_id) return res.status(400).json({ error:"target_user_id required" });
+    const lookupColumn = String(target_user_id).includes("@") ? "email" : "id";
+    const { data:target, error:lookupError } = await supabase.from("profiles").select("id").eq(lookupColumn,target_user_id).single();
+    if(lookupError || !target) return res.status(404).json({ error:"User not found" });
+    const { error } = await supabase.from("profiles").update({ is_admin:!!is_admin }).eq("id",target.id);
     if(error) return res.status(500).json({ error:error.message });
     return res.json({ ok:true });
   }
