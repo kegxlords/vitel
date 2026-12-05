@@ -43,6 +43,15 @@
     }
     .quick-item:active { transform:scale(.95); }
     .quick-item-icon { font-size:24px; }
+    .spin-promo {
+      display:flex; align-items:center; gap:12px; margin:0 16px 18px; padding:15px 16px;
+      border:1px solid rgba(180,155,255,.22); border-radius:18px;
+      background:linear-gradient(115deg,rgba(139,92,246,.18),rgba(14,165,233,.12));
+      color:var(--text); text-decoration:none; box-shadow:var(--shadow);
+    }
+    .spin-promo-icon { font-size:27px; }
+    .spin-promo-title { font-size:14px; font-weight:800; }
+    .spin-promo-sub { margin-top:3px; color:var(--muted); font-size:12px; }
 
     /* Section row */
     .sec-row { display:flex; align-items:center; justify-content:space-between; padding:0 16px; margin-bottom:10px; }
@@ -174,6 +183,12 @@
       <span class="quick-item-icon">💳</span>Bank Card
     </a>
   </div>
+
+  <a class="spin-promo" href="spin.html">
+    <span class="spin-promo-icon" aria-hidden="true">🎡</span>
+    <span><span class="spin-promo-title">Spin &amp; Win</span><span class="spin-promo-sub" style="display:block">One spin for each active direct referral</span></span>
+    <span style="margin-left:auto;font-size:22px;color:var(--purple)" aria-hidden="true">›</span>
+  </a>
 
   <!-- My active products -->
   <div class="sec-row anim anim-4">

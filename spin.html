@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#080D18"/>
+  <meta name="color-scheme" content="dark"/>
+  <title>Vitel — Spin &amp; Win</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="assets/css/styles.css"/>
+  <link rel="stylesheet" href="assets/css/dark-theme.css?v=20261205"/>
+  <style>
+    .spin-main { padding-bottom: 24px; }
+    .spin-hero {
+      margin: 16px; padding: 22px 18px 20px; text-align: center; color: #fff;
+      border: 1px solid rgba(180,155,255,.24); border-radius: 24px;
+      background: linear-gradient(145deg, #21183a 0%, #101f35 58%, #0d2634 100%);
+      box-shadow: 0 14px 36px rgba(0,0,0,.3);
+    }
+    .spin-kicker { color: #b9a5ff; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+    .spin-heading { margin: 7px 0 4px; font-size: 25px; font-weight: 800; letter-spacing: -.5px; }
+    .spin-copy { max-width: 360px; margin: 0 auto; color: #cbd5e1; font-size: 13px; line-height: 1.5; }
+    .spin-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin: 18px 0 4px; }
+    .spin-stat { padding: 11px 5px; border: 1px solid rgba(203,213,225,.13); border-radius: 14px; background: rgba(8,13,24,.46); }
+    .spin-stat-value { color: #fff; font-size: 19px; font-weight: 800; line-height: 1.2; }
+    .spin-stat-label { margin-top: 4px; color: #9caec4; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .wheel-wrap { position: relative; width: min(82vw, 330px); aspect-ratio: 1; margin: 25px auto 20px; }
+    .wheel-pointer {
+      position: absolute; z-index: 3; top: -2px; left: 50%; transform: translateX(-50%);
+      width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent;
+      border-top: 29px solid #fbbf24; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
+    }
+    .wheel {
+      position: relative; width: 100%; height: 100%; overflow: hidden; border: 7px solid #d6b65b;
+      border-radius: 50%; box-shadow: 0 0 0 5px rgba(214,182,91,.18), 0 12px 30px rgba(0,0,0,.42);
+      background: conic-gradient(from -36deg,
+        #6d28d9 0deg 72deg,
+        #0369a1 72deg 144deg,
+        #9a3412 144deg 216deg,
+        #047857 216deg 288deg,
+        #4338ca 288deg 360deg);
+      transform: rotate(0deg); transition: transform 5.2s cubic-bezier(.12,.72,.12,1);
+      will-change: transform;
+    }
+    .wheel::after { content: ""; position: absolute; inset: 9px; border: 1px solid rgba(255,255,255,.23); border-radius: 50%; pointer-events: none; }
+    .wheel-prize { position: absolute; z-index: 1; color: #fff; font-size: clamp(15px,4.6vw,20px); font-weight: 800; text-shadow: 0 2px 5px rgba(0,0,0,.65); white-space: nowrap; }
+    .prize-100 { top: 15%; left: 50%; transform: translateX(-50%); }
+    .prize-150 { top: 31%; left: 76%; transform: translate(-50%,-50%); }
+    .prize-250 { top: 70%; left: 68%; transform: translate(-50%,-50%); }
+    .prize-300 { top: 70%; left: 32%; transform: translate(-50%,-50%); }
+    .prize-500 { top: 31%; left: 24%; transform: translate(-50%,-50%); }
+    .wheel-center {
+      position: absolute; z-index: 2; top: 50%; left: 50%; display: grid; width: 68px; height: 68px;
+      place-items: center; transform: translate(-50%,-50%); border: 5px solid #f3d479; border-radius: 50%;
+      background: linear-gradient(145deg,#17233b,#0b1220); color: #f8df91; font-size: 23px; font-weight: 900;
+      box-shadow: 0 4px 12px rgba(0,0,0,.4);
+    }
+    .spin-button {
+      width: 100%; max-width: 360px; padding: 15px 20px; border: 0; border-radius: 16px;
+      background: linear-gradient(100deg,#a78bfa,#38bdf8); color: #07111f; font-size: 16px;
+      font-weight: 900; box-shadow: 0 8px 24px rgba(56,189,248,.16); cursor: pointer;
+      transition: transform .15s, opacity .15s;
+    }
+    .spin-button:active:not(:disabled) { transform: scale(.98); }
+    .spin-button:disabled { opacity: .48; cursor: not-allowed; }
+    .spin-result { min-height: 24px; margin-top: 13px; color: #bbf7d0; font-size: 16px; font-weight: 800; }
+    .spin-error { color: #fda4af; }
+    .prizes-card, .history-card { margin: 0 16px 16px; padding: 17px; border: 1px solid var(--border); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); }
+    .spin-section-title { margin: 0 0 12px; color: var(--text); font-size: 14px; font-weight: 800; }
+    .prize-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .prize-chip { padding: 8px 11px; border: 1px solid rgba(180,155,255,.23); border-radius: 999px; background: rgba(139,92,246,.13); color: #ded4ff; font-size: 13px; font-weight: 800; }
+    .rules-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .history-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+    .history-row:last-child { border-bottom: 0; }
+    .history-date { color: var(--muted); font-size: 12px; }
+    .history-amount { color: #6ee7b7; font-size: 14px; font-weight: 800; white-space: nowrap; }
+    .history-empty { padding: 12px 0 3px; color: var(--muted); font-size: 13px; text-align: center; }
+    @media (max-width: 360px) {
+      .spin-hero { margin: 12px; padding: 18px 12px; }
+      .wheel-wrap { width: min(84vw, 300px); }
+      .wheel-center { width: 60px; height: 60px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .wheel { transition-duration: .01ms; }
+      .spin-button { transition-duration: .01ms; }
+    }
+  </style>
+</head>
+<body data-supabase-url="YOUR_SUPABASE_URL" data-supabase-anon="YOUR_SUPABASE_ANON_KEY">
+<div class="page-wrap spin-main">
+  <div class="topbar">
+    <a class="back-btn" href="profile.html" aria-label="Back to profile">‹</a>
+    <span class="topbar-title">🎡 Spin &amp; Win</span>
+    <div></div>
+  </div>
+
+  <section class="spin-hero" aria-labelledby="spinHeading">
+    <div class="spin-kicker">Vitel Rewards</div>
+    <h1 class="spin-heading" id="spinHeading">Spin &amp; Win</h1>
+    <p class="spin-copy">Earn one spin for every active direct referral. Your prize is added to your wallet automatically.</p>
+    <div class="spin-stats" aria-live="polite">
+      <div class="spin-stat"><div class="spin-stat-value" id="availableSpins">—</div><div class="spin-stat-label">Spins left</div></div>
+      <div class="spin-stat"><div class="spin-stat-value" id="activeReferrals">—</div><div class="spin-stat-label">Active referrals</div></div>
+      <div class="spin-stat"><div class="spin-stat-value" id="walletBalance">—</div><div class="spin-stat-label">Wallet balance</div></div>
+    </div>
+
+    <div class="wheel-wrap" aria-label="Prize wheel with five equally likely rewards">
+      <div class="wheel-pointer" aria-hidden="true"></div>
+      <div class="wheel" id="wheel" role="img" aria-label="Wheel prizes: 100, 150, 250, 300 and 500 naira">
+        <span class="wheel-prize prize-100">₦100</span>
+        <span class="wheel-prize prize-150">₦150</span>
+        <span class="wheel-prize prize-250">₦250</span>
+        <span class="wheel-prize prize-300">₦300</span>
+        <span class="wheel-prize prize-500">₦500</span>
+        <div class="wheel-center" aria-hidden="true">V</div>
+      </div>
+    </div>
+
+    <button class="spin-button" id="spinButton" type="button" disabled>Loading your spins…</button>
+    <div class="spin-result" id="spinResult" aria-live="polite"></div>
+  </section>
+
+  <section class="prizes-card" aria-labelledby="prizeTitle">
+    <h2 class="spin-section-title" id="prizeTitle">Available prizes</h2>
+    <div class="prize-list" aria-label="Prize values">
+      <span class="prize-chip">₦100</span><span class="prize-chip">₦150</span>
+      <span class="prize-chip">₦250</span><span class="prize-chip">₦300</span><span class="prize-chip">₦500</span>
+    </div>
+    <p class="rules-note">One spin is unlocked per active direct referral who has purchased at least one product. Each prize has an equal 20% chance. Every spin is one-use and each win is credited to your Vitel wallet.</p>
+  </section>
+
+  <section class="history-card" aria-labelledby="historyTitle">
+    <h2 class="spin-section-title" id="historyTitle">Recent wins</h2>
+    <div id="spinHistory"><div class="history-empty">Loading your wins…</div></div>
+  </section>
+</div>
+
+<nav class="bottom-nav" aria-label="Main navigation">
+  <button class="nav-item" type="button" onclick="location.href='dashboard.html'"><span class="nav-icon">🏠</span>Home</button>
+  <button class="nav-item" type="button" onclick="location.href='products.html'"><span class="nav-icon">📦</span>Products</button>
+  <button class="nav-item" type="button" onclick="location.href='team.html'"><span class="nav-icon">👥</span>Team</button>
+  <button class="nav-item" type="button" onclick="location.href='profile.html'"><span class="nav-icon">👤</span>Profile</button>
+</nav>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+<script src="assets/js/supabase.js" defer></script>
+<script src="assets/js/auth.js" defer></script>
+<script>
+(function(){
+  var uid = "";
+  var rotating = false;
+  var rotation = 0;
+  var prizes = [100,150,250,300,500];
+  var wheel = document.getElementById("wheel");
+  var button = document.getElementById("spinButton");
+  var resultEl = document.getElementById("spinResult");
+
+  function money(value){
+    return "₦" + Number(value || 0).toLocaleString("en-NG",{maximumFractionDigits:2});
+  }
+
+  function waitForSupabase(callback){
+    if(window.sb && window.VitelAuth){ callback(); return; }
+    var timer = setInterval(function(){
+      if(window.sb && window.VitelAuth){ clearInterval(timer); callback(); }
+    },50);
+  }
+
+  async function loadHistory(){
+    var box = document.getElementById("spinHistory");
+    var response = await window.sb.from("spin_plays")
+      .select("reward_amount,created_at")
+      .eq("user_id",uid)
+      .order("created_at",{ascending:false})
+      .limit(10);
+    if(response.error){
+      box.textContent = "Your spin history could not be loaded.";
+      box.className = "history-empty";
+      return;
+    }
+    var rows = response.data || [];
+    box.replaceChildren();
+    if(!rows.length){
+      box.textContent = "No wins yet. Invite an active referral to unlock your first spin.";
+      box.className = "history-empty";
+      return;
+    }
+    box.className = "";
+    rows.forEach(function(row){
+      var item = document.createElement("div");
+      item.className = "history-row";
+      var date = document.createElement("span");
+      date.className = "history-date";
+      date.textContent = new Date(row.created_at).toLocaleString();
+      var amount = document.createElement("span");
+      amount.className = "history-amount";
+      amount.textContent = "+" + money(row.reward_amount);
+      item.append(date,amount);
+      box.appendChild(item);
+    });
+  }
+
+  async function loadStatus(){
+    var statusResponse = await window.sb.rpc("get_spin_status");
+    if(statusResponse.error) throw statusResponse.error;
+    var status = statusResponse.data || {};
+    if(!status.ok) throw new Error(status.error || "Could not load spin status");
+
+    var available = Number(status.available_spins || 0);
+    document.getElementById("availableSpins").textContent = String(available);
+    document.getElementById("activeReferrals").textContent = String(Number(status.active_referrals || 0));
+    button.disabled = rotating || available < 1;
+    button.textContent = available > 0 ? "Spin now" : "No spins available";
+
+    var walletResponse = await window.sb.from("wallets").select("balance").eq("user_id",uid).maybeSingle();
+    if(walletResponse.error) throw walletResponse.error;
+    document.getElementById("walletBalance").textContent = money(walletResponse.data?.balance || 0);
+    await loadHistory();
+  }
+
+  waitForSupabase(async function(){
+    var session = await window.VitelAuth.requireAuth();
+    if(!session) return;
+    uid = session.user.id;
+    try {
+      await loadStatus();
+    } catch(error) {
+      console.error("Spin & Win status error:",error);
+      button.disabled = true;
+      button.textContent = "Spin status unavailable";
+      resultEl.textContent = "We couldn't load your spin balance. Please refresh and try again.";
+      resultEl.classList.add("spin-error");
+    }
+  });
+
+  button.addEventListener("click",async function(){
+    if(rotating || !uid) return;
+    rotating = true;
+    button.disabled = true;
+    button.textContent = "Spinning…";
+    resultEl.classList.remove("spin-error");
+    resultEl.textContent = "Good luck!";
+    try {
+      var response = await window.sb.rpc("spin_and_win");
+      if(response.error) throw response.error;
+      var outcome = response.data || {};
+      if(!outcome.ok){
+        if(outcome.error === "no_spins_available"){
+          resultEl.textContent = "No spins left. Invite another active referral to earn one.";
+        } else {
+          resultEl.textContent = "Your spin could not be completed. Please try again.";
+        }
+        resultEl.classList.add("spin-error");
+        rotating = false;
+        await loadStatus();
+        return;
+      }
+
+      var prize = Number(outcome.reward_amount);
+      var index = prizes.indexOf(prize);
+      if(index < 0) throw new Error("Unexpected reward value");
+      rotation += 360 * 6 + ((360 - index * 72) % 360);
+      wheel.style.transform = "rotate(" + rotation + "deg)";
+
+      var duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 20 : 5300;
+      window.setTimeout(async function(){
+        resultEl.textContent = "You won " + money(prize) + " — credited to your wallet!";
+        resultEl.classList.remove("spin-error");
+        if(window.VitelAuth.toast) window.VitelAuth.toast("You won " + money(prize) + "!");
+        rotating = false;
+        try { await loadStatus(); }
+        catch(error) {
+          console.error("Spin & Win refresh error:",error);
+          button.disabled = true;
+          button.textContent = "Refresh spin status";
+        }
+      },duration);
+    } catch(error) {
+      console.error("Spin & Win error:",error);
+      rotating = false;
+      resultEl.textContent = "The spin could not be completed. Please try again.";
+      resultEl.classList.add("spin-error");
+      try { await loadStatus(); }
+      catch(refreshError){ button.disabled = true; button.textContent = "Refresh spin status"; }
+    }
+  });
+})();
+</script>
+</body>
+</html>
