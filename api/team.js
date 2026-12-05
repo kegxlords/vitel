@@ -14,12 +14,22 @@ const supabase = createClient(
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
   res.setHeader("Access-Control-Allow-Methods","GET,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers","Content-Type");
+  res.setHeader("Access-Control-Allow-Headers","Content-Type, Authorization");
   if(req.method==="OPTIONS") return res.status(200).end();
   if(req.method!=="GET") return res.status(405).json({ error:"Method not allowed" });
 
   const { user_id } = req.query;
   if(!user_id) return res.status(400).json({ error:"user_id required" });
+  const authorization=req.headers?.authorization||req.headers?.Authorization||"";
+  const tokenMatch=authorization.match(/^Bearer\s+(.+)$/i);
+  if(!tokenMatch) return res.status(401).json({ error:"Authentication required" });
+  try {
+    const { data, error } = await supabase.auth.getUser(tokenMatch[1]);
+    if(error || !data?.user) return res.status(401).json({ error:"Invalid or expired session" });
+    if(data.user.id!==user_id) return res.status(403).json({ error:"Unauthorized" });
+  } catch(e) {
+    return res.status(401).json({ error:"Invalid or expired session" });
+  }
 
   try {
     // L1 members

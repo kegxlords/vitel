@@ -64,7 +64,7 @@
   <!-- VIP requirements info -->
   <div class="vip-lock" id="vipInfo" style="display:none">
     <h3 id="vipInfoTitle">VIP 1 Required</h3>
-    <p id="vipInfoDesc">Refer 3 active users to unlock VIP 1 products.</p>
+    <p id="vipInfoDesc">Refer 1 active user to unlock VIP 1 products.</p>
     <a href="team.html" style="color:var(--purple);font-weight:700;font-size:13px;display:inline-block;margin-top:6px">View my team →</a>
   </div>
 
@@ -109,9 +109,19 @@
     var s = await window.VitelAuth.requireAuth(); if(!s)return;
     userId=s.user.id;
 
-    var {data:p} = await window.sb.from("profiles").select("vip_level").eq("id",userId).single();
-    userVip = p?.vip_level||0;
     await window.VitelAuth.loadProfile(userId);
+
+    // VIP access is unlocked by the requested number of direct referrals who
+    // have purchased a product (the app's existing definition of "active").
+    try {
+      var teamRes=await fetch("/api/team?user_id="+encodeURIComponent(userId),{headers:{"Authorization":"Bearer "+s.access_token}});
+      var teamData=await teamRes.json();
+      if(teamData.ok){
+        var activeRefs=Number(teamData.active_count)||0;
+        var vipReqs={1:1,2:2,3:2,4:3};
+        [4,3,2,1].some(function(level){if(activeRefs>=vipReqs[level]){userVip=level;return true;}return false;});
+      }
+    } catch(e) { console.warn("VIP referral check failed:",e); }
 
     var {data:w} = await window.sb.from("wallets").select("balance").eq("user_id",userId).single();
     walletBal = w?.balance||0;
@@ -140,7 +150,7 @@
 
     // VIP lock check
     if(type==="vip" && userVip < vipLevel){
-      var reqs={1:3,2:5,3:10,4:25};
+      var reqs={1:1,2:2,3:2,4:3};
       document.getElementById("vipInfoTitle").textContent = "VIP "+vipLevel+" Required";
       document.getElementById("vipInfoDesc").textContent = "Refer "+reqs[vipLevel]+" active users to unlock VIP "+vipLevel+" products. You're currently VIP "+userVip+".";
       vi.style.display="block";

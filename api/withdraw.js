@@ -23,7 +23,7 @@ module.exports = async function(req, res) {
   // the admin's currently configured min/max before submitting.
   if(req.method==="GET" && req.query.action==="limits") {
     const { data } = await supabase.from("site_settings").select("key,value").in("key",["min_withdraw","max_withdraw"]);
-    const min = Number(data?.find(s=>s.key==="min_withdraw")?.value || 1000);
+    const min = Number(data?.find(s=>s.key==="min_withdraw")?.value || 300);
     const max = Number(data?.find(s=>s.key==="max_withdraw")?.value || 0);
     return res.json({ ok:true, min, max });
   }
@@ -52,7 +52,7 @@ module.exports = async function(req, res) {
 
   // Dynamic min/max — admin-configurable, no longer hardcoded.
   const { data:limitSettings } = await supabase.from("site_settings").select("key,value").in("key",["min_withdraw","max_withdraw"]);
-  const minW = Number(limitSettings?.find(s=>s.key==="min_withdraw")?.value || 1000);
+  const minW = Number(limitSettings?.find(s=>s.key==="min_withdraw")?.value || 300);
   const maxW = Number(limitSettings?.find(s=>s.key==="max_withdraw")?.value || 0);
 
   if(num < minW) return res.json({ ok:false, error:`Minimum withdrawal is ₦${minW.toLocaleString()}` });

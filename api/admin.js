@@ -145,7 +145,7 @@ module.exports = async function(req, res) {
 
     if(action==="withdrawal-limits") {
       const { data } = await supabase.from("site_settings").select("key,value").in("key",["min_withdraw","max_withdraw"]);
-      const min = Number(data?.find(s=>s.key==="min_withdraw")?.value || 1000);
+      const min = Number(data?.find(s=>s.key==="min_withdraw")?.value || 300);
       const max = Number(data?.find(s=>s.key==="max_withdraw")?.value || 0);
       return res.json({ ok:true, min, max });
     }

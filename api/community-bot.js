@@ -127,11 +127,11 @@ function getReferralGuideText() {
 function getVipGuideText() {
   return "📋 <b>VIP Levels on Vitel</b>\n\n" +
     "Growing your team unlocks exclusive VIP plans with higher daily returns:\n\n" +
-    "🥉 VIP 1 → 3 active referrals\n" +
-    "🥈 VIP 2 → 5 active referrals\n" +
-    "🔷 VIP 3 → 10 active referrals\n" +
-    "💎 VIP 4 → 25 active referrals\n\n" +
-    "An \"active\" referral is someone who has made at least one deposit. Check your progress anytime on the <b>Team</b> page!";
+    "🥉 VIP 1 → 1 active referral\n" +
+    "🥈 VIP 2 → 2 active referrals\n" +
+    "🔷 VIP 3 → 2 active referrals\n" +
+    "💎 VIP 4 → 3 active referrals\n\n" +
+    "An \"active\" referral is someone who has purchased at least one product. Check your progress anytime on the <b>Team</b> page!";
 }
 
 const WELCOME_TEXT =

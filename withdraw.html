@@ -42,7 +42,7 @@
     <!-- Amount -->
     <div class="field">
       <label class="field-label">Amount (₦)</label>
-      <input class="field-input" type="number" id="amount" placeholder="Enter amount to withdraw" min="1000"/>
+      <input class="field-input" type="number" id="amount" placeholder="Enter amount to withdraw" min="300"/>
     </div>
 
     <!-- Saved bank cards -->
@@ -68,6 +68,7 @@
       </div>
     </div>
 
+    <div style="font-size:12px;color:var(--muted);margin:10px 0 14px;line-height:1.5">Withdrawals are available Monday–Sunday. Arrival time: 0–48 hours.</div>
     <button class="btn btn-primary" id="withdrawBtn" onclick="doWithdraw()">Request Withdrawal</button>
   </div>
 </div>
@@ -78,7 +79,7 @@
 <script>
 (function(){
   var uid="", balance=0, selectedCard=null, showManual=false;
-  var minW=1000, maxW=0; // maxW=0 means no maximum enforced
+  var minW=300, maxW=0; // maxW=0 means no maximum enforced
   function waitSb(cb){if(window.sb&&window.VitelAuth){cb();return;}var t=setInterval(function(){if(window.sb&&window.VitelAuth){clearInterval(t);cb();}},50);}
 
   waitSb(async function(){
@@ -100,7 +101,7 @@
     try{
       var limRes = await fetch("/api/withdraw?action=limits");
       var limData = await limRes.json();
-      minW = limData.min||1000;
+      minW = limData.min||300;
       maxW = limData.max||0;
       document.getElementById("limitsNote").textContent =
         maxW > 0
@@ -171,7 +172,7 @@
     var r=await fetch("/api/withdraw",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:uid,amount:amt,bank_name:bank,account_number:num,account_name:name})});
     var d=await r.json();
     if(d.ok){
-      al.textContent="✅ Withdrawal request submitted! We'll process it within 24 hours.";
+      al.textContent="✅ Withdrawal request submitted! Arrival time is 0–48 hours.";
       al.className="alert alert-success show";
       btn.textContent="Submitted ✓";
       balance-=amt;
