@@ -8,6 +8,7 @@
   <style>
     .dep-status { padding:3px 9px; border-radius:20px; font-size:10px; font-weight:700; }
     .s-pending  { background:#FEF3C7; color:#92400E; }
+    .s-processing { background:#EDE9FE; color:#6D28D9; }
     .s-approved { background:#D1FAE5; color:#065F46; }
     .s-rejected { background:#FEE2E2; color:#991B1B; }
   </style>
@@ -35,7 +36,8 @@
   function waitSb(cb){if(window.sb&&window.VitelAuth){cb();return;}var t=setInterval(function(){if(window.sb&&window.VitelAuth){clearInterval(t);cb();}},50);}
   waitSb(async function(){
     var s=await window.VitelAuth.requireAuth(); if(!s)return;
-    var r=await fetch("/api/withdraw?user_id="+s.user.id);
+    var session=await window.sb.auth.getSession();
+    var r=await fetch("/api/withdraw?user_id="+encodeURIComponent(s.user.id),{headers:{"Authorization":"Bearer "+session.data.session.access_token}});
     var d=await r.json();
     var ws=d.withdrawals||[];
     var el=document.getElementById("histList");

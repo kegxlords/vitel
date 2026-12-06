@@ -83,16 +83,15 @@ async function notifyWithdrawal(withdrawal) {
     `💰 Amount: <b>₦${Number(withdrawal.amount).toLocaleString()}</b>\n` +
     `🏦 Bank: ${withdrawal.bank_name}\n` +
     `🔢 Account: <code>${withdrawal.account_number}</code>\n` +
+    (withdrawal.provider === "mgm" ? `⚠️ Gateway payout: approve only in the Vitel admin dashboard.\n` : "") +
     `👁 Name: ${withdrawal.account_name}\n` +
     `🆔 ID: <code>${withdrawal.id}</code>\n` +
     `⏰ Time: ${new Date().toLocaleString("en-NG")}`;
 
-  const keyboard = {
-    inline_keyboard: [[
-      { text: "✅ Approve",  callback_data: `wit_approve:${withdrawal.id}` },
-      { text: "❌ Reject",   callback_data: `wit_reject:${withdrawal.id}`  },
-    ]]
-  };
+  const keyboard = { inline_keyboard: [withdrawal.provider === "mgm"
+    ? [{ text:"❌ Reject", callback_data:`wit_reject:${withdrawal.id}` }]
+    : [{ text:"✅ Approve", callback_data:`wit_approve:${withdrawal.id}` }, { text:"❌ Reject", callback_data:`wit_reject:${withdrawal.id}` }]
+  ] };
 
   await sendMessage(ADMIN_CHAT, text, keyboard);
 }
@@ -185,11 +184,11 @@ module.exports = async function handler(req, res) {
           `🏦 ${w.bank_name} · ${w.account_number}\n` +
           `👁 ${w.account_name}\n` +
           `🆔 <code>${w.id}</code>`;
-        await sendMessage(ADMIN_CHAT, t, {
-          inline_keyboard:[[
-            { text:"✅ Approve", callback_data:`wit_approve:${w.id}` },
-            { text:"❌ Reject",  callback_data:`wit_reject:${w.id}`  },
-          ]]
+        await sendMessage(ADMIN_CHAT, t + (w.provider === "mgm" ? "\n⚠️ Gateway payout: approve only in the Vitel admin dashboard." : ""), {
+          inline_keyboard:[w.provider === "mgm"
+            ? [{ text:"❌ Reject", callback_data:`wit_reject:${w.id}` }]
+            : [{ text:"✅ Approve", callback_data:`wit_approve:${w.id}` }, { text:"❌ Reject", callback_data:`wit_reject:${w.id}` }]
+          ]
         });
       }
     }
@@ -238,6 +237,10 @@ module.exports = async function handler(req, res) {
         await editMessage(chatId, msgId, "❌ Deposit not found.");
         return res.status(200).json({ ok:true });
       }
+      if(act === "approve" && dep.provider === "mgm") {
+        await editMessage(chatId, msgId, cb.message.text + "\n\n⚠️ <b>MGM deposits are credited only after a verified successful gateway callback.</b>");
+        return res.status(200).json({ ok:true, gateway_callback_required:true });
+      }
       if(dep.status === "completed") {
         await editMessage(chatId, msgId, cb.message.text + "\n\n✅ <b>Already approved</b>");
         return res.status(200).json({ ok:true });
@@ -282,7 +285,7 @@ module.exports = async function handler(req, res) {
     // ── Withdrawal actions ──────────────────────────────────────────────────
     if(action === "wit_approve" || action === "wit_reject") {
       const act = action === "wit_approve" ? "approve" : "reject";
-      await answerCallback(cb.id, act === "approve" ? "Marking approved…" : "Rejecting…");
+      await answerCallback(cb.id, act === "approve" ? "Checking request…" : "Rejecting…");
 
       const { data:wit } = await supabase.from("withdrawals").select("*").eq("id",id).single();
 
@@ -294,23 +297,23 @@ module.exports = async function handler(req, res) {
         await editMessage(chatId, msgId, cb.message.text + `\n\n⚠️ Already <b>${wit.status}</b>`);
         return res.status(200).json({ ok:true });
       }
+      if(act === "approve" && wit.provider === "mgm") {
+        await editMessage(chatId, msgId, cb.message.text + "\n\n⚠️ <b>Use the Vitel admin dashboard to approve and submit this gateway payout.</b>");
+        return res.status(200).json({ ok:true, dashboard_required:true });
+      }
 
-      await supabase.from("withdrawals").update({
-        status: act === "approve" ? "approved" : "rejected",
-        processed_at: new Date().toISOString(),
-      }).eq("id",id);
+      const { data:result, error:processError } = await supabase.rpc("process_manual_withdrawal", {
+        p_withdrawal_id:id,
+        p_action:act,
+        p_admin_id:null,
+        p_note:act === "approve" ? "Telegram admin approval" : "Telegram admin rejection",
+      });
+      if(processError || !result?.ok) {
+        await editMessage(chatId, msgId, cb.message.text + "\n\n⚠️ <b>Error:</b> " + (processError?.message || result?.error || "Unable to process"));
+        return res.status(200).json({ ok:true });
+      }
 
       if(act === "reject") {
-        // Refund wallet
-        const { data:wallet } = await supabase.from("wallets").select("balance,total_withdrawn").eq("user_id",wit.user_id).single();
-        await supabase.from("wallets").update({
-          balance: Number(wallet?.balance||0) + Number(wit.amount),
-          total_withdrawn: Math.max(0, Number(wallet?.total_withdrawn||0) - Number(wit.amount)),
-          updated_at: new Date().toISOString(),
-        }).eq("user_id",wit.user_id);
-        await supabase.from("wallet_transactions").insert({
-          user_id:wit.user_id, type:"withdrawal_refund", amount:wit.amount, description:"Withdrawal refunded"
-        });
         await editMessage(chatId, msgId, cb.message.text + "\n\n❌ <b>REJECTED — ₦" + Number(wit.amount).toLocaleString() + " refunded</b>");
         await supabase.from("messages").insert({
           user_id:wit.user_id, sender_id:null,

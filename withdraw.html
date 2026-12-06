@@ -71,7 +71,25 @@
       </div>
     </div>
 
-    <div style="font-size:12px;color:var(--muted);margin:10px 0 14px;line-height:1.5">Withdrawals are available Monday–Sunday. Arrival time: 0–48 hours.</div>
+    <div class="field" id="mgmBankField" style="display:none">
+      <label class="field-label">MGM Pay Bank</label>
+      <select class="field-input" id="mgmBankCode">
+        <option value="">Select the exact bank for this account</option>
+        <option value="20009">Opay</option><option value="20012">ASO Savings and Loans</option><option value="20013">Access Bank</option>
+        <option value="20026">Ecobank Nigeria</option><option value="20036">Fidelity Bank</option><option value="20039">First Bank of Nigeria</option>
+        <option value="20040">First City Monument Bank</option><option value="20043">Globus Bank</option><option value="20045">Guaranty Trust Bank</option>
+        <option value="20047">Heritage Bank</option><option value="20051">Jaiz Bank</option><option value="20053">Keystone Bank</option>
+        <option value="20055">Kuda Bank</option><option value="20063">One Finance</option><option value="20065">PalmPay</option>
+        <option value="20066">Parkway - ReadyCash</option><option value="20068">Polaris Bank</option><option value="20069">Providus Bank</option>
+        <option value="20073">Stanbic IBTC Bank</option><option value="20074">Standard Chartered Bank</option><option value="20075">Sterling Bank</option>
+        <option value="20076">TAJ Bank</option><option value="20079">Titan Bank</option><option value="20080">Union Bank of Nigeria</option>
+        <option value="20081">United Bank For Africa</option><option value="20082">Unity Bank</option><option value="20083">VFD Microfinance Bank</option>
+        <option value="20086">Zenith Bank</option><option value="20087">Moniepoint Microfinance Bank</option>
+      </select>
+      <div style="font-size:11px;color:var(--muted);margin-top:5px">Choose the bank matching the account number. MGM payouts are submitted only after admin approval.</div>
+    </div>
+
+    <div id="withdrawMethodNote" style="font-size:12px;color:var(--muted);margin:10px 0 14px;line-height:1.5">Withdrawals are reviewed by an admin before processing.</div>
     <button class="btn btn-primary" id="withdrawBtn" onclick="doWithdraw()">Request Withdrawal</button>
   </div>
 </div>
@@ -81,13 +99,38 @@
 <script src="assets/js/auth.js" defer></script>
 <script>
 (function(){
-  var uid="", balance=0, selectedCard=null, showManual=false;
+  var uid="", balance=0, selectedCard=null, showManual=false, withdrawalMethod="manual";
   var minW=300, maxW=0; // maxW=0 means no maximum enforced
+  function bankCodeFor(name){
+    var n=String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+    var aliases={opay:"20009",paycom:"20009",accessbank:"20013",ecobank:"20026",ecobanknigeria:"20026",fidelitybank:"20036",firstbank:"20039",firstbankofnigeria:"20039",fcmb:"20040",firstcitymonumentbank:"20040",gtbank:"20045",guarantytrustbank:"20045",heritagebank:"20047",jaizbank:"20051",keystonebank:"20053",kuda:"20055",kudabank:"20055",onefinance:"20063",palmpay:"20065",polarisbank:"20068",providusbank:"20069",stanbic:"20073",stanbicibtc:"20073",standardchartered:"20074",sterlingbank:"20075",tajbank:"20076",titanbank:"20079",unionbank:"20080",unionbankofnigeria:"20080",uba:"20081",unitedbankforafrica:"20081",unitybank:"20082",vfd:"20083",vfdmicrofinancebank:"20083",zenithbank:"20086",moniepoint:"20087",moniepointmicrofinancebank:"20087"};
+    if(aliases[n]) return aliases[n];
+    var select=document.getElementById("mgmBankCode");
+    for(var i=0;i<select.options.length;i++) if(select.options[i].text.toLowerCase().replace(/[^a-z0-9]/g,"")===n) return select.options[i].value;
+    return "";
+  }
+  async function authHeaders(extra){
+    var headers=new Headers(extra||{});
+    var got=await window.sb.auth.getSession();
+    var token=got.data?.session?.access_token;
+    if(token) headers.set("Authorization","Bearer "+token);
+    return headers;
+  }
   function waitSb(cb){if(window.sb&&window.VitelAuth){cb();return;}var t=setInterval(function(){if(window.sb&&window.VitelAuth){clearInterval(t);cb();}},50);}
 
   waitSb(async function(){
     var s=await window.VitelAuth.requireAuth(); if(!s)return;
     uid=s.user.id;
+
+    try{
+      var methodRes=await fetch("/api/withdraw?action=method");
+      var methodData=await methodRes.json();
+      withdrawalMethod=methodData.method||"manual";
+      document.getElementById("mgmBankField").style.display=withdrawalMethod==="mgm"?"block":"none";
+      document.getElementById("withdrawMethodNote").textContent=withdrawalMethod==="mgm"
+        ? "Your balance is reserved when you submit. An admin must approve the request before it is sent to MGM Pay."
+        : "Your balance is reserved when you submit. An admin reviews the request before manual processing.";
+    }catch(e){ console.warn("withdrawal method check failed",e); }
 
     // Check global withdrawal lock first
     try{
@@ -139,6 +182,9 @@
       var def=cards.find(function(c){return c.is_default;})||cards[0];
       if(def) selectCard(def.id,def.bank_name,def.account_number,def.account_name);
     }
+    document.getElementById("bankName")?.addEventListener("input",function(){
+      if(withdrawalMethod==="mgm") document.getElementById("mgmBankCode").value=bankCodeFor(this.value);
+    });
   });
 
   window.selectCard=function(id,bank,num,name){
@@ -147,12 +193,13 @@
     selectedCard={bank_name:bank,account_number:num,account_name:name};
     showManual=false;
     document.getElementById("manualFields").style.display="none";
+    if(withdrawalMethod==="mgm") document.getElementById("mgmBankCode").value=bankCodeFor(bank);
   };
 
   window.toggleManual=function(){
     showManual=!showManual;
     document.getElementById("manualFields").style.display=showManual?"block":"none";
-    if(showManual) selectedCard=null;
+    if(showManual){selectedCard=null;if(withdrawalMethod==="mgm")document.getElementById("mgmBankCode").value="";}
   };
 
   window.doWithdraw=async function(){
@@ -170,12 +217,14 @@
     var name=selectedCard?.account_name||document.getElementById("acctName")?.value?.trim();
 
     if(!bank||!num||!name){ al.textContent="Please provide bank account details"; al.className="alert alert-error show"; return; }
+    var bankCode=withdrawalMethod==="mgm"?document.getElementById("mgmBankCode").value:"";
+    if(withdrawalMethod==="mgm"&&!bankCode){ al.textContent="Select the exact supported MGM Pay bank for this account"; al.className="alert alert-error show"; return; }
 
     btn.disabled=true; btn.textContent="Processing…";
-    var r=await fetch("/api/withdraw",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:uid,amount:amt,bank_name:bank,account_number:num,account_name:name})});
+    var r=await fetch("/api/withdraw",{method:"POST",headers:await authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({user_id:uid,amount:amt,bank_name:bank,bank_code:bankCode,account_number:num,account_name:name})});
     var d=await r.json();
     if(d.ok){
-      al.textContent="✅ Withdrawal request submitted! Arrival time is 0–48 hours.";
+      al.textContent=withdrawalMethod==="mgm"?"✅ Request submitted. The funds are reserved and the payout will be sent to MGM Pay only after admin approval.":"✅ Request submitted. Your funds are reserved pending admin review.";
       al.className="alert alert-success show";
       btn.textContent="Submitted ✓";
       balance-=amt;

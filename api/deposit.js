@@ -1,95 +1,162 @@
 /**
- * /api/deposit.js — All deposit actions
- * GET  ?action=method             → active deposit method
- * GET  ?action=status&ref=XXX     → deposit status
- * POST ?action=initiate-manual    → create manual deposit
- * POST ?action=initiate-paystack  → create Paystack deposit
+ * /api/deposit.js — deposit actions
+ * GET  ?action=method                         → active deposit method
+ * GET  ?action=status&ref=...                 → status for the signed-in user
+ * POST ?action=initiate-manual                → manual transfer
+ * POST ?action=initiate-paystack              → Paystack order
+ * POST ?action=initiate-mgm                   → MGM Pay redirect deposit
  */
 const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
+const { callMgmRelay, gatewayData, statusCode, amountMatches, formatAmount, callbackUrl, appBaseUrl } = require("./mgm");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 function genRef(prefix, uid) {
   return `${prefix}-${uid.replace(/-/g,"").slice(0,6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 function genNarration(uid) {
-  // No dashes — bank/PSP transfer description fields often strip or mangle
-  // special characters, which broke matching against Gmail credit alerts.
-  // Plain uppercase alphanumeric survives every bank's narration field intact.
   return `VTL${uid.replace(/-/g,"").slice(0,5).toUpperCase()}${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+}
+async function signedInUser(req) {
+  const m = String(req.headers?.authorization || "").match(/^Bearer\s+(.+)$/i);
+  if (!m) return null;
+  const { data, error } = await supabase.auth.getUser(m[1]);
+  return error ? null : data?.user || null;
+}
+async function activeMethod() {
+  const { data } = await supabase.from("site_settings").select("value").eq("key","deposit_method").maybeSingle();
+  return data?.value || "manual";
+}
+function responseStatus(data) {
+  const code = statusCode(data);
+  return { code, label:data?.status || data?.status_detail || null };
 }
 
 module.exports = async function(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
   res.setHeader("Access-Control-Allow-Methods","GET,POST,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers","Content-Type");
-  if(req.method==="OPTIONS") return res.status(200).end();
-
+  res.setHeader("Access-Control-Allow-Headers","Content-Type, Authorization");
+  if (req.method === "OPTIONS") return res.status(200).end();
   const { action } = req.query;
 
-  // GET: method
-  if(req.method==="GET" && action==="method") {
-    const { data } = await supabase.from("site_settings").select("value").eq("key","deposit_method").single();
-    return res.json({ ok:true, method: data?.value || "manual" });
+  if (req.method === "GET" && action === "method") {
+    return res.json({ ok:true, method:await activeMethod() });
   }
 
-  // GET: status
-  if(req.method==="GET" && action==="status") {
-    const { ref } = req.query;
-    if(!ref) return res.status(400).json({ error:"ref required" });
-    const { data } = await supabase.from("deposits").select("status,amount,paid_at").eq("reference",ref).single();
-    if(!data) return res.status(404).json({ error:"not found" });
-    return res.json({ ok:true, ...data });
+  if (req.method === "GET" && action === "status") {
+    const user = await signedInUser(req);
+    if (!user) return res.status(401).json({ ok:false, error:"Authentication required" });
+    const ref = String(req.query.ref || "");
+    if (!ref) return res.status(400).json({ ok:false, error:"ref required" });
+    const { data:dep, error } = await supabase.from("deposits")
+      .select("id,user_id,reference,amount,status,method,provider,paid_at,provider_status,provider_status_code,provider_checked_at")
+      .eq("reference",ref).eq("user_id",user.id).maybeSingle();
+    if (error) return res.status(500).json({ ok:false, error:error.message });
+    if (!dep) return res.status(404).json({ ok:false, error:"not found" });
+
+    if (dep.provider === "mgm" && dep.status === "pending") {
+      const checked = dep.provider_checked_at ? Date.parse(dep.provider_checked_at) : 0;
+      if (Date.now() - checked > 12000) {
+        const stamp = new Date().toISOString();
+        await supabase.from("deposits").update({ provider_checked_at:stamp }).eq("id",dep.id).eq("status","pending");
+        const query = await callMgmRelay("query_deposit", { order_id:dep.reference });
+        const providerData = gatewayData(query);
+        if (query.ok && providerData && typeof providerData === "object") {
+          const { code, label } = responseStatus(providerData);
+          const order = providerData.order_id || providerData.orderId;
+          const correctEvent = order === dep.reference && amountMatches(providerData.amount,dep.amount) && String(providerData.currency || "").toUpperCase() === "NGN";
+          if (code !== null && correctEvent) {
+            const { data:eventResult, error:rpcError } = await supabase.rpc("process_mgm_deposit_event", {
+              p_reference:dep.reference,
+              p_payment_id:providerData.payment_id || providerData.paymentId || null,
+              p_amount:Number(providerData.amount),
+              p_currency:"NGN",
+              p_status_code:code,
+              p_payload:{ ...providerData, source:"mgm_query" },
+            });
+            if (rpcError || !eventResult?.ok) console.error("[mgm] deposit event RPC failed", rpcError?.message || eventResult?.error);
+          } else {
+            console.warn("[mgm] ignored deposit query with missing/mismatched order, amount, currency, or status", label);
+          }
+        }
+      }
+    }
+
+    const { data:latest } = await supabase.from("deposits")
+      .select("status,amount,paid_at,provider_status,provider_status_code,provider_redirect_url")
+      .eq("id",dep.id).maybeSingle();
+    return res.json({ ok:true, ...latest });
   }
 
-  if(req.method!=="POST") return res.status(405).json({ error:"Method not allowed" });
+  if (req.method !== "POST") return res.status(405).json({ ok:false, error:"Method not allowed" });
+  const user = await signedInUser(req);
+  if (!user) return res.status(401).json({ ok:false, error:"Authentication required" });
+  const amount = Number(req.body?.amount);
+  if (!Number.isFinite(amount) || amount < 500) return res.status(400).json({ ok:false, error:"Minimum deposit is ₦500" });
+  const method = await activeMethod();
+  const expectedMethod = action === "initiate-manual" ? "manual" : action === "initiate-paystack" ? "paystack" : action === "initiate-mgm" ? "mgm" : null;
+  if (!expectedMethod) return res.status(400).json({ ok:false, error:"Unknown action: " + action });
+  if (method !== expectedMethod) return res.status(409).json({ ok:false, error:"This deposit method is not currently active" });
 
-  const { user_id, amount, email } = req.body;
-  if(!user_id || !amount) return res.status(400).json({ error:"user_id and amount required" });
-  const num = Number(amount);
-  if(num < 500) return res.status(400).json({ error:"Minimum deposit is ₦500" });
+  const { data:profile } = await supabase.from("profiles").select("full_name,email").eq("id",user.id).maybeSingle();
 
-  // POST: initiate-manual
-  if(action==="initiate-manual") {
-    const reference = genRef("MAN", user_id);
-    const narration = genNarration(user_id);
-
-    const { data:profile } = await supabase
-      .from("profiles").select("full_name,email").eq("id",user_id).single();
-
+  if (action === "initiate-manual") {
+    const reference = genRef("MAN", user.id);
+    const narration = genNarration(user.id);
     const { data:dep, error } = await supabase.from("deposits").insert({
-      user_id, amount:num, reference, narration,
-      status:"pending", method:"manual", provider:"manual",
-      created_at: new Date().toISOString(),
-    }).select().single();
-
-    if(error) return res.status(500).json({ error:error.message });
-
-    // Ping Telegram bot — non-blocking
+      user_id:user.id, amount, reference, narration, status:"pending", method:"manual", provider:"manual",
+      created_at:new Date().toISOString(),
+    }).select("id").single();
+    if (error) return res.status(500).json({ ok:false, error:error.message });
     try {
       const { notifyDeposit } = require("./telegram");
-      await notifyDeposit({
-        id: dep.id, amount: num, narration,
-        user_name:  profile?.full_name || "Unknown",
-        user_email: profile?.email || "",
-      });
-    } catch(e) { console.warn("[deposit] Telegram notify failed:", e.message); }
-
-    return res.json({ ok:true, reference, narration, amount:num,
-      bank_name:"OPay", account_number:"6556493720", account_name:"OLUWANIFEMI ABDULLAHI OLUDE" });
+      await notifyDeposit({ id:dep.id, amount, narration, user_name:profile?.full_name || "Unknown", user_email:profile?.email || "" });
+    } catch (e) { console.warn("[deposit] Telegram notify failed:", e.message); }
+    return res.json({ ok:true, reference, narration, amount, bank_name:"OPay", account_number:"6556493720", account_name:"OLUWANIFEMI ABDULLAHI OLUDE" });
   }
 
-  // POST: initiate-paystack
-  if(action==="initiate-paystack") {
-    const reference = genRef("PS", user_id);
+  if (action === "initiate-paystack") {
+    const reference = genRef("PS", user.id);
     const { error } = await supabase.from("deposits").insert({
-      user_id, amount:num, reference,
-      status:"pending", method:"paystack", provider:"paystack",
-      created_at: new Date().toISOString(),
+      user_id:user.id, amount, reference, status:"pending", method:"paystack", provider:"paystack", created_at:new Date().toISOString(),
     });
-    if(error) return res.status(500).json({ error:error.message });
-    return res.json({ ok:true, reference, amount:num, public_key: process.env.PAYSTACK_PUBLIC_KEY });
+    if (error) return res.status(500).json({ ok:false, error:error.message });
+    return res.json({ ok:true, reference, amount, public_key:process.env.PAYSTACK_PUBLIC_KEY });
   }
 
-  return res.status(400).json({ error:"Unknown action: " + action });
+  const reference = genRef("MGM", user.id);
+  const { data:dep, error:insertError } = await supabase.from("deposits").insert({
+    user_id:user.id, amount, reference, status:"pending", method:"mgm", provider:"mgm", created_at:new Date().toISOString(),
+  }).select("id").single();
+  if (insertError) return res.status(500).json({ ok:false, error:insertError.message });
+
+  let relayReply;
+  try {
+    relayReply = await callMgmRelay("create_deposit", {
+      order_id:reference,
+      amount:formatAmount(amount),
+      notification_url:callbackUrl("deposit"),
+      success_redirect_url:`${appBaseUrl()}/recharge.html?ref=${encodeURIComponent(reference)}`,
+      payer_name:profile?.full_name || "",
+      payer_email:profile?.email || user.email || "",
+    });
+  } catch (e) { relayReply = { ok:false, ambiguous:true, error:e.message }; }
+  const providerData = gatewayData(relayReply);
+  if (relayReply?.ok && providerData && typeof providerData === "object") {
+    const redirect = providerData.redirect_url || providerData.redirectUrl || providerData.payment_url || providerData.url || null;
+    let safeRedirect = null;
+    try { const u = new URL(redirect); if (u.protocol === "https:" && !u.username && !u.password) safeRedirect = u.href; } catch {}
+    await supabase.from("deposits").update({
+      provider_payment_id:providerData.payment_id || providerData.paymentId || null,
+      provider_redirect_url:safeRedirect,
+      provider_status:providerData.status || null,
+      provider_status_code:statusCode(providerData),
+      provider_payload:providerData,
+    }).eq("id",dep.id);
+    if (safeRedirect) return res.json({ ok:true, reference, amount, redirect_url:safeRedirect });
+  }
+  // Keep the order pending. A transport timeout is ambiguous: the browser can
+  // poll and the server will query the same order_id instead of creating another.
+  console.error("[mgm] deposit creation pending reconciliation", relayReply?.error || "missing_redirect_url");
+  return res.json({ ok:true, pending:true, reference, amount, error:"Payment link is being confirmed. Please retry this page in a moment; do not create another payment." });
 };

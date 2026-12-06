@@ -19,11 +19,44 @@
  */
 const { createClient } = require("@supabase/supabase-js");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+const { callMgmRelay, gatewayData, statusCode, amountMatches, formatAmount, callbackUrl, orderId } = require("./mgm");
 
 async function isAdmin(id) {
   if(!id) return false;
   const { data } = await supabase.from("profiles").select("is_admin").eq("id",id).single();
   return !!data?.is_admin;
+}
+
+async function applyMgmWithdrawalEvent(w, expectedOrderId, data) {
+  if(!data || typeof data !== "object") return { ok:false, error:"Missing MGM status data" };
+  const returnedOrder = data.order_id || data.orderId;
+  if(!returnedOrder || returnedOrder !== expectedOrderId) return { ok:false, error:"MGM order ID missing or mismatched" };
+  const code = statusCode(data);
+  if(code === null) return { ok:false, error:"MGM status code missing" };
+  if(!amountMatches(data.amount, w.amount) || String(data.currency || "").toUpperCase() !== "NGN") {
+    return { ok:false, error:"MGM payout result did not match order amount/currency" };
+  }
+  const terminal = [100,4,5].includes(code);
+  const { data:result, error } = await supabase.rpc("process_mgm_withdrawal_event", {
+    p_order_id:expectedOrderId,
+    p_settlement_id:data.settlement_id || data.settlementId || null,
+    p_amount:Number(w.amount),
+    p_currency:"NGN",
+    p_status_code:code,
+    p_payload:data,
+  });
+  if(error) return { ok:false, error:error.message };
+  return result || { ok:false, error:"No database result" };
+}
+
+async function reconcileMgmWithdrawal(w) {
+  const oid = w.provider_order_id;
+  if(!oid) return { ok:false, error:"No MGM payout order ID exists" };
+  const query = await callMgmRelay("query_payout", { order_id:oid });
+  if(!query.ok) return { ok:false, error:query.error || "MGM status query failed", ambiguous:!!query.ambiguous };
+  const data = gatewayData(query);
+  if(!data || typeof data !== "object") return { ok:false, error:"MGM status response was empty" };
+  return applyMgmWithdrawalEvent(w, oid, data);
 }
 
 module.exports = async function(req, res) {
@@ -150,6 +183,11 @@ module.exports = async function(req, res) {
       return res.json({ ok:true, min, max });
     }
 
+    if(action==="mgm-health") {
+      const health = await callMgmRelay("health");
+      return res.status(health.ok ? 200 : 503).json({ ok:health.ok, configured:!!health.configured, deposit_configured:!!health.deposit_configured, payout_configured:!!health.payout_configured, environment:health.environment || null, error:health.error || null });
+    }
+
     return res.status(400).json({ error:"Unknown action" });
   }
 
@@ -158,8 +196,24 @@ module.exports = async function(req, res) {
   // ── POSTs ─────────────────────────────────────────────────────────────────
   if(action==="set-method") {
     const { method } = req.body;
-    if(!["manual","paystack","ipayng"].includes(method)) return res.status(400).json({ error:"Invalid method" });
+    if(!["manual","paystack","ipayng","mgm"].includes(method)) return res.status(400).json({ error:"Invalid method" });
+    if(method==="mgm") {
+      const health = await callMgmRelay("health");
+      if(!health.ok || !health.deposit_configured) return res.status(503).json({ error:"Configure the HTTPS cPanel MGM relay and collection credentials before enabling MGM deposits" });
+    }
     const { error } = await supabase.from("site_settings").upsert({ key:"deposit_method", value:method, updated_at:new Date().toISOString() });
+    if(error) return res.status(500).json({ error:error.message });
+    return res.json({ ok:true, method });
+  }
+
+  if(action==="set-withdrawal-method") {
+    const { method } = req.body;
+    if(!["manual","mgm"].includes(method)) return res.status(400).json({ error:"Invalid withdrawal method" });
+    if(method==="mgm") {
+      const health = await callMgmRelay("health");
+      if(!health.ok || !health.payout_configured) return res.status(503).json({ error:"Configure the HTTPS cPanel MGM relay and payout credentials before enabling MGM withdrawals" });
+    }
+    const { error } = await supabase.from("site_settings").upsert({ key:"withdrawal_method", value:method, updated_at:new Date().toISOString() });
     if(error) return res.status(500).json({ error:error.message });
     return res.json({ ok:true, method });
   }
@@ -228,6 +282,7 @@ module.exports = async function(req, res) {
     if(!deposit_id||!["approve","reject"].includes(act)) return res.status(400).json({ error:"deposit_id and act required" });
     const { data:dep } = await supabase.from("deposits").select("*").eq("id",deposit_id).single();
     if(!dep) return res.status(404).json({ error:"Not found" });
+    if(act==="approve" && dep.provider==="mgm") return res.status(409).json({ error:"MGM deposits are credited only after a verified successful gateway callback" });
     if(dep.status==="completed") return res.json({ ok:true, note:"already_completed" });
     if(dep.status==="rejected") return res.json({ ok:true, note:"already_rejected" });
     if(act==="reject") {
@@ -243,20 +298,86 @@ module.exports = async function(req, res) {
   if(action==="process-withdrawal") {
     const { withdrawal_id, act, note } = req.body;
     if(!withdrawal_id||!["approve","reject"].includes(act)) return res.status(400).json({ error:"withdrawal_id and act required" });
-    const { data:w } = await supabase.from("withdrawals").select("*").eq("id",withdrawal_id).single();
+    const { data:w } = await supabase.from("withdrawals").select("*").eq("id",withdrawal_id).maybeSingle();
     if(!w) return res.status(404).json({ error:"Not found" });
     if(w.status!=="pending") return res.json({ ok:true, note:"already_processed" });
-    await supabase.from("withdrawals").update({ status:act==="approve"?"approved":"rejected", note:note||null, processed_by:admin_id, processed_at:new Date().toISOString() }).eq("id",withdrawal_id);
     if(act==="reject") {
-      // Refund the wallet (FIXED: supabase.raw() is not a real function in
-      // supabase-js v2 — that was a Knex-style call that would always throw).
-      const { data:wallet } = await supabase.from("wallets").select("balance,total_withdrawn").eq("user_id",w.user_id).single();
-      const newBal = Number(wallet?.balance||0) + Number(w.amount);
-      const newWithdrawn = Math.max(0, Number(wallet?.total_withdrawn||0) - Number(w.amount));
-      await supabase.from("wallets").update({ balance:newBal, total_withdrawn:newWithdrawn, updated_at:new Date().toISOString() }).eq("user_id",w.user_id);
-      await supabase.from("wallet_transactions").insert({ user_id:w.user_id, type:"withdrawal_refund", amount:w.amount, description:"Withdrawal refunded" });
+      const { data:result, error } = await supabase.rpc("process_manual_withdrawal", {
+        p_withdrawal_id:withdrawal_id, p_action:"reject", p_admin_id:admin_id, p_note:note || null,
+      });
+      if(error) return res.status(500).json({ ok:false, error:error.message });
+      if(!result?.ok) return res.status(409).json({ ok:false, error:result?.error || "Unable to reject withdrawal" });
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Rejected", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} was rejected and the funds have been returned to your wallet.` });
+      return res.json({ ok:true, action:"reject", data:result });
     }
-    return res.json({ ok:true, action:act });
+
+    if(w.provider !== "mgm") {
+      const { data:result, error } = await supabase.rpc("process_manual_withdrawal", {
+        p_withdrawal_id:withdrawal_id, p_action:"approve", p_admin_id:admin_id, p_note:note || null,
+      });
+      if(error) return res.status(500).json({ ok:false, error:error.message });
+      if(!result?.ok) return res.status(409).json({ ok:false, error:result?.error || "Unable to approve withdrawal" });
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Approved", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} to ${w.bank_name} (${w.account_number}) has been approved for manual processing.` });
+      return res.json({ ok:true, action:"approve", data:result });
+    }
+
+    const health = await callMgmRelay("health");
+    if(!health.ok || !health.payout_configured) return res.status(503).json({ ok:false, error:"MGM cPanel relay or payout credentials are unavailable; payout was not submitted" });
+    let oid = w.provider_order_id || orderId("VITELW", w.id);
+    const now = new Date().toISOString();
+    const { data:claimed, error:claimError } = await supabase.from("withdrawals").update({
+      status:"processing", provider_order_id:oid, payout_submitted_at:now,
+      processed_by:admin_id, note:note || "Admin-approved; submitted to MGM Pay",
+    }).eq("id",withdrawal_id).eq("status","pending").eq("provider","mgm").select("id").maybeSingle();
+    if(claimError) return res.status(500).json({ ok:false, error:claimError.message });
+    if(!claimed) return res.status(409).json({ ok:false, error:"Withdrawal is no longer pending" });
+
+    let relayReply;
+    try {
+      relayReply = await callMgmRelay("create_payout", {
+        order_id:oid,
+        amount:formatAmount(w.amount),
+        notification_url:callbackUrl("payout"),
+        payee:{ name:w.account_name, account:w.account_number, account_type:"BANK", bank_code:w.bank_code },
+      });
+    } catch(e) { relayReply = { ok:false, ambiguous:true, error:e.message }; }
+    const data = gatewayData(relayReply);
+    if(!relayReply?.ok || !data || typeof data !== "object") {
+      console.error("[mgm] payout submission needs reconciliation", relayReply?.error || "empty response");
+      return res.status(202).json({ ok:true, status:"processing", ambiguous:!!relayReply?.ambiguous, message:"Payout submission is being reconciled. Do not submit it again." });
+    }
+    await supabase.from("withdrawals").update({
+      provider_settlement_id:data.settlement_id || data.settlementId || null,
+      provider_status_code:statusCode(data), provider_status:data.status || data.status_detail || null,
+      provider_payload:data, updated_at:new Date().toISOString(),
+    }).eq("id",withdrawal_id).eq("status","processing");
+    let applied = null;
+    if(statusCode(data) !== null) {
+      applied = await applyMgmWithdrawalEvent(w, oid, data);
+      if(!applied.ok) console.warn("[mgm] create response not applied; query/callback will reconcile:", applied.error);
+    }
+    if(applied?.terminal && applied.status === "approved") {
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Completed", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} was confirmed successful by the payout provider.` });
+    } else if(applied?.terminal && applied.status === "rejected") {
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Returned", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} failed or was returned. The funds have been refunded to your wallet.` });
+    } else {
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Sent for Processing", content:`Your admin-approved withdrawal of ₦${Number(w.amount).toLocaleString()} has been submitted to the payout provider. The final status will update here.` });
+    }
+    return res.json({ ok:true, action:"submitted", status:"processing", order_id:oid });
+  }
+
+  if(action==="reconcile-withdrawal") {
+    const { withdrawal_id } = req.body;
+    if(!withdrawal_id) return res.status(400).json({ ok:false, error:"withdrawal_id required" });
+    const { data:w, error } = await supabase.from("withdrawals").select("*").eq("id",withdrawal_id).maybeSingle();
+    if(error) return res.status(500).json({ ok:false, error:error.message });
+    if(!w || w.provider !== "mgm") return res.status(404).json({ ok:false, error:"MGM withdrawal not found" });
+    if(w.status !== "processing") return res.status(409).json({ ok:false, error:`Withdrawal is ${w.status}, not processing` });
+    const result = await reconcileMgmWithdrawal(w);
+    if(!result.ok) return res.status(502).json({ ok:false, error:result.error || "Reconciliation failed", ambiguous:!!result.ambiguous });
+    if(result.terminal && result.status === "approved") await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Completed", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} was confirmed successful by the payout provider.` });
+    if(result.terminal && result.status === "rejected") await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Returned", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} failed or was returned. The funds have been refunded to your wallet.` });
+    return res.json({ ok:true, data:result });
   }
 
   if(action==="send-message") {

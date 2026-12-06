@@ -1,90 +1,104 @@
 /**
  * /api/withdraw.js
- * POST → request withdrawal
- * GET  ?action=history&user_id=
+ * GET  ?action=lock-status|limits|method → public withdrawal settings
+ * GET  ?user_id=...                         → signed-in user's history
+ * POST                                      → create a reserved withdrawal request
  */
 const { createClient } = require("@supabase/supabase-js");
+const { BANKS } = require("./mgm");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+async function signedInUser(req) {
+  const m = String(req.headers?.authorization || "").match(/^Bearer\s+(.+)$/i);
+  if (!m) return null;
+  const { data, error } = await supabase.auth.getUser(m[1]);
+  return error ? null : data?.user || null;
+}
+async function settings(keys) {
+  const { data } = await supabase.from("site_settings").select("key,value").in("key",keys);
+  return Object.fromEntries((data || []).map(x => [x.key, x.value]));
+}
 
 module.exports = async function(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
   res.setHeader("Access-Control-Allow-Methods","GET,POST,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers","Content-Type");
-  if(req.method==="OPTIONS") return res.status(200).end();
+  res.setHeader("Access-Control-Allow-Headers","Content-Type, Authorization");
+  if (req.method === "OPTIONS") return res.status(200).end();
 
-  // Public status check — no admin_id needed, just tells the withdraw
-  // page whether the button should be disabled.
-  if(req.method==="GET" && req.query.action==="lock-status") {
-    const { data } = await supabase.from("site_settings").select("value").eq("key","withdrawals_locked").single();
-    return res.json({ ok:true, locked: data?.value === "true" });
+  if (req.method === "GET" && req.query.action === "lock-status") {
+    const s = await settings(["withdrawals_locked"]);
+    return res.json({ ok:true, locked:s.withdrawals_locked === "true" });
+  }
+  if (req.method === "GET" && req.query.action === "limits") {
+    const s = await settings(["min_withdraw","max_withdraw"]);
+    return res.json({ ok:true, min:Number(s.min_withdraw || 300), max:Number(s.max_withdraw || 0) });
+  }
+  if (req.method === "GET" && req.query.action === "method") {
+    const s = await settings(["withdrawal_method"]);
+    return res.json({ ok:true, method:s.withdrawal_method || "manual" });
   }
 
-  // Public limits check — lets the withdraw page show/validate against
-  // the admin's currently configured min/max before submitting.
-  if(req.method==="GET" && req.query.action==="limits") {
-    const { data } = await supabase.from("site_settings").select("key,value").in("key",["min_withdraw","max_withdraw"]);
-    const min = Number(data?.find(s=>s.key==="min_withdraw")?.value || 300);
-    const max = Number(data?.find(s=>s.key==="max_withdraw")?.value || 0);
-    return res.json({ ok:true, min, max });
+  if (req.method === "GET") {
+    const user = await signedInUser(req);
+    if (!user) return res.status(401).json({ ok:false, error:"Authentication required" });
+    if (req.query.user_id && req.query.user_id !== user.id) return res.status(403).json({ ok:false, error:"Forbidden" });
+    const { data,error } = await supabase.from("withdrawals").select("*").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);
+    if (error) return res.status(500).json({ ok:false, error:error.message });
+    return res.json({ ok:true, withdrawals:data || [] });
+  }
+  if (req.method !== "POST") return res.status(405).json({ ok:false, error:"Method not allowed" });
+
+  const user = await signedInUser(req);
+  if (!user) return res.status(401).json({ ok:false, error:"Authentication required" });
+  const s = await settings(["withdrawals_locked","min_withdraw","max_withdraw","withdrawal_method"]);
+  if (s.withdrawals_locked === "true") return res.json({ ok:false, error:"Withdrawals are temporarily paused. Please check back later." });
+
+  const amount = Number(req.body?.amount);
+  const accountNumber = String(req.body?.account_number || "").replace(/\s/g,"");
+  const accountName = String(req.body?.account_name || "").trim();
+  const method = s.withdrawal_method || "manual";
+  const minW = Number(s.min_withdraw || 300);
+  const maxW = Number(s.max_withdraw || 0);
+  if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok:false, error:"Enter a valid withdrawal amount" });
+  if (amount < minW) return res.json({ ok:false, error:`Minimum withdrawal is ₦${minW.toLocaleString()}` });
+  if (maxW > 0 && amount > maxW) return res.json({ ok:false, error:`Maximum withdrawal is ₦${maxW.toLocaleString()}` });
+  if (!/^\d{10}$/.test(accountNumber) || !accountName) return res.status(400).json({ ok:false, error:"Enter a valid 10-digit bank account and account name" });
+
+  let bankCode = null;
+  let bankName = String(req.body?.bank_name || "").trim();
+  if (method === "mgm") {
+    bankCode = String(req.body?.bank_code || "");
+    if (!BANKS[bankCode]) return res.status(400).json({ ok:false, error:"Select a supported Nigerian bank" });
+    bankName = BANKS[bankCode];
+  } else if (method !== "manual") {
+    return res.status(503).json({ ok:false, error:"Withdrawal provider setting is invalid; contact support" });
+  }
+  if (!bankName) return res.status(400).json({ ok:false, error:"Bank name is required" });
+
+  const { data:reservation, error } = await supabase.rpc("create_withdrawal_request", {
+    p_user_id:user.id,
+    p_amount:amount,
+    p_bank_name:bankName,
+    p_account_number:accountNumber,
+    p_account_name:accountName,
+    p_provider:method,
+    p_bank_code:bankCode,
+  });
+  if (error) return res.status(500).json({ ok:false, error:error.message });
+  if (!reservation?.ok) {
+    const messages = { insufficient_balance:"Insufficient balance", wallet_not_found:"Wallet not found", valid_mgm_bank_code_required:"Select a supported Nigerian bank" };
+    return res.status(400).json({ ok:false, error:messages[reservation?.error] || "Unable to create withdrawal request" });
   }
 
-  const user_id = req.method==="GET" ? req.query.user_id : req.body?.user_id;
-  if(!user_id) return res.status(400).json({ error:"user_id required" });
-
-  if(req.method==="GET") {
-    const { data,error } = await supabase.from("withdrawals").select("*").eq("user_id",user_id).order("created_at",{ascending:false}).limit(50);
-    if(error) return res.status(500).json({ error:error.message });
-    return res.json({ ok:true, withdrawals:data||[] });
-  }
-
-  if(req.method!=="POST") return res.status(405).json({ error:"Method not allowed" });
-
-  // Enforce the admin's global lock — checked here too (not just on the
-  // frontend) so the lock can't be bypassed by calling the API directly.
-  const { data:lockSetting } = await supabase.from("site_settings").select("value").eq("key","withdrawals_locked").single();
-  if(lockSetting?.value === "true") {
-    return res.json({ ok:false, error:"Withdrawals are temporarily paused. Please check back later." });
-  }
-
-  const { amount, bank_name, account_number, account_name } = req.body;
-  if(!amount||!bank_name||!account_number||!account_name) return res.status(400).json({ error:"All fields required" });
-  const num = Number(amount);
-
-  // Dynamic min/max — admin-configurable, no longer hardcoded.
-  const { data:limitSettings } = await supabase.from("site_settings").select("key,value").in("key",["min_withdraw","max_withdraw"]);
-  const minW = Number(limitSettings?.find(s=>s.key==="min_withdraw")?.value || 300);
-  const maxW = Number(limitSettings?.find(s=>s.key==="max_withdraw")?.value || 0);
-
-  if(num < minW) return res.json({ ok:false, error:`Minimum withdrawal is ₦${minW.toLocaleString()}` });
-  if(maxW > 0 && num > maxW) return res.json({ ok:false, error:`Maximum withdrawal is ₦${maxW.toLocaleString()}` });
-
-  // Check balance
-  const { data:w } = await supabase.from("wallets").select("balance").eq("user_id",user_id).single();
-  if(!w || w.balance < num) return res.json({ ok:false, error:"Insufficient balance" });
-
-  // Get profile for Telegram notification
-  const { data:profile } = await supabase
-    .from("profiles").select("full_name,email").eq("id",user_id).single();
-
-  // Deduct balance
-  await supabase.from("wallets").update({ balance:w.balance-num, total_withdrawn:(w.total_withdrawn||0)+num, updated_at:new Date().toISOString() }).eq("user_id",user_id);
-  await supabase.from("wallet_transactions").insert({ user_id, type:"withdrawal", amount:-num, description:"Withdrawal request" });
-
-  const { data:wit, error } = await supabase.from("withdrawals")
-    .insert({ user_id, amount:num, bank_name, account_number, account_name, status:"pending" })
-    .select().single();
-  if(error) return res.status(500).json({ error:error.message });
-
-  // Ping Telegram bot — non-blocking
+  const { data:profile } = await supabase.from("profiles").select("full_name,email").eq("id",user.id).maybeSingle();
   try {
     const { notifyWithdrawal } = require("./telegram");
     await notifyWithdrawal({
-      id: wit.id, amount: num,
-      bank_name, account_number, account_name,
-      user_name:  profile?.full_name || "Unknown",
-      user_email: profile?.email || "",
+      id:reservation.withdrawal_id, amount, bank_name:bankName, bank_code:bankCode,
+      account_number:accountNumber, account_name:accountName, provider:method,
+      user_name:profile?.full_name || "Unknown", user_email:profile?.email || "",
     });
-  } catch(e) { console.warn("[withdraw] Telegram notify failed:", e.message); }
+  } catch (e) { console.warn("[withdraw] Telegram notify failed:", e.message); }
 
-  return res.json({ ok:true });
+  return res.json({ ok:true, withdrawal_id:reservation.withdrawal_id, provider:method });
 };

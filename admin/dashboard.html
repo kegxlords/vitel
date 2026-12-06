@@ -48,7 +48,7 @@
     .btn-approve:disabled,.btn-reject:disabled { opacity:.35; cursor:not-allowed; }
 
     /* Method switcher */
-    .method-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:14px; }
+    .method-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; padding:14px; }
     .m-btn { padding:14px 8px; border-radius:12px; border:2px solid #334155; background:#0F172A; text-align:center; cursor:pointer; transition:all .2s; }
     .m-btn .m-icon { font-size:22px; display:block; margin-bottom:6px; }
     .m-btn .m-lbl { font-size:12px; font-weight:700; color:#64748B; }
@@ -58,6 +58,8 @@
     .m-btn.on-paystack .m-lbl { color:#34D399; }
     .m-btn.on-ipayng   { border-color:var(--sky); background:rgba(14,165,233,.1); }
     .m-btn.on-ipayng .m-lbl { color:var(--sky); }
+    .m-btn.on-mgm   { border-color:#A78BFA; background:rgba(167,139,250,.1); }
+    .m-btn.on-mgm .m-lbl { color:#A78BFA; }
     .m-status { margin:0 14px 14px; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:600; text-align:center; background:rgba(14,165,233,.1); color:var(--sky); }
 
     /* Product form */
@@ -175,6 +177,7 @@
       </div>
       <div class="a-filter">
         <button class="a-ftab on" onclick="setWFilter(this,'pending')">Pending</button>
+        <button class="a-ftab" onclick="setWFilter(this,'processing')">Processing</button>
         <button class="a-ftab" onclick="setWFilter(this,'approved')">Approved</button>
         <button class="a-ftab" onclick="setWFilter(this,'rejected')">Rejected</button>
       </div>
@@ -316,8 +319,28 @@
         <div class="m-btn" id="m-manual" onclick="setMethod('manual')"><span class="m-icon">🏦</span><span class="m-lbl">Manual</span></div>
         <div class="m-btn" id="m-paystack" onclick="setMethod('paystack')"><span class="m-icon">💳</span><span class="m-lbl">Paystack</span></div>
         <div class="m-btn" id="m-ipayng" onclick="setMethod('ipayng')"><span class="m-icon">⚡</span><span class="m-lbl">iPayNG</span></div>
+        <div class="m-btn" id="m-mgm" onclick="setMethod('mgm')"><span class="m-icon">🔗</span><span class="m-lbl">MGM Pay</span></div>
       </div>
       <div class="m-status" id="mStatus">Loading…</div>
+    </div>
+
+    <div class="a-card" style="margin-bottom:14px">
+      <div class="a-card-title">Withdrawal Handling</div>
+      <div class="method-grid">
+        <div class="m-btn" id="wm-manual" onclick="setWithdrawalMethod('manual')"><span class="m-icon">🧾</span><span class="m-lbl">Manual payout</span></div>
+        <div class="m-btn" id="wm-mgm" onclick="setWithdrawalMethod('mgm')"><span class="m-icon">🏦</span><span class="m-lbl">MGM Pay payout</span></div>
+      </div>
+      <div class="m-status" id="wmStatus">Loading…</div>
+      <div style="padding:0 14px 14px;font-size:11px;color:#94A3B8;line-height:1.5">MGM withdrawals are reserved when requested. Only approval in this admin dashboard sends them to MGM Pay. Telegram approval is disabled for gateway withdrawals.</div>
+    </div>
+
+    <div class="a-card" style="margin-bottom:14px">
+      <div class="a-card-title">MGM cPanel Relay</div>
+      <div style="padding:14px">
+        <div id="mgmRelayStatus" style="font-size:12px;color:#94A3B8;margin-bottom:10px">Checking relay…</div>
+        <button onclick="checkMgmRelay()" class="refresh-btn">Test relay configuration</button>
+        <div style="font-size:11px;color:#64748B;line-height:1.5;margin-top:10px">Configure the HTTPS cPanel relay and collection key for deposits and/or payout key for withdrawals. Each method is checked independently.</div>
+      </div>
     </div>
 
     <div class="a-card" style="margin-bottom:14px">
@@ -445,6 +468,8 @@
     await loadDeposits();
     await loadUnmatchedAlerts();
     await loadMethod();
+    await loadWithdrawalMethod();
+    checkMgmRelay();
     await loadWithdrawalLock();
     await loadWithdrawalLimits();
   });
@@ -497,7 +522,7 @@
           '<div style="text-align:right"><div class="dep-amt">₦'+Number(dep.amount).toLocaleString()+'</div><div style="font-size:11px;font-weight:700;color:'+sColor+'">'+dep.status.toUpperCase()+'</div></div>'+
         '</div>'+
         (dep.narration?'<div class="dep-nar"><span class="dep-nar-code">'+dep.narration+'</span><button onclick="copyTxt(\''+dep.narration+'\')" style="background:none;border:none;color:#FCD34D;font-size:11px;cursor:pointer;font-weight:700">COPY</button></div>':'')+
-        (canAct?'<div class="dep-actions"><button class="btn-approve" onclick="actDep(\''+dep.id+'\',\'approve\',this)">✅ Approve</button><button class="btn-reject" onclick="actDep(\''+dep.id+'\',\'reject\',this)">❌ Reject</button></div>':'')+
+        (canAct?'<div class="dep-actions">'+(dep.provider==="mgm"?'<span class="dep-meta" style="align-self:center">Waiting for verified MGM Pay confirmation</span>':'<button class="btn-approve" onclick="actDep(\''+dep.id+'\',\'approve\',this)">✅ Approve</button>')+'<button class="btn-reject" onclick="actDep(\''+dep.id+'\',\'reject\',this)">❌ Reject</button></div>':'')+
       '</div>';
     }).join("");
   };
@@ -577,13 +602,14 @@
     el.innerHTML=ws.map(function(w){
       var name=w.profiles?.full_name||w.profiles?.email||"User";
       var canAct=w.status==="pending";
-      var sColor={pending:"#FCD34D",approved:"#34D399",rejected:"#f87171"}[w.status]||"#94A3B8";
+      var sColor={pending:"#FCD34D",processing:"#A78BFA",approved:"#34D399",rejected:"#f87171"}[w.status]||"#94A3B8";
       return '<div class="dep-row">'+
         '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
-          '<div><div class="dep-name">'+name+'</div><div class="dep-meta">'+w.bank_name+' · '+w.account_number+'</div><div class="dep-meta">'+w.account_name+' · '+new Date(w.created_at).toLocaleString()+'</div></div>'+
+          '<div><div class="dep-name">'+name+' <span style="font-size:10px;color:'+(w.provider==="mgm"?"#A78BFA":"#94A3B8")+'">'+(w.provider==="mgm"?"MGM PAY":"MANUAL")+'</span></div><div class="dep-meta">'+w.bank_name+' · '+w.account_number+'</div><div class="dep-meta">'+w.account_name+' · '+new Date(w.created_at).toLocaleString()+'</div>'+(w.provider_order_id?'<div class="dep-meta">Order: '+w.provider_order_id+' · MGM status: '+(w.provider_status||w.provider_status_code||"—")+'</div>':'')+'</div>'+
           '<div style="text-align:right"><div class="dep-amt">₦'+Number(w.amount).toLocaleString()+'</div><div style="font-size:11px;font-weight:700;color:'+sColor+'">'+w.status.toUpperCase()+'</div></div>'+
         '</div>'+
-        (canAct?'<div class="dep-actions" style="margin-top:10px"><button class="btn-approve" onclick="actW(\''+w.id+'\',\'approve\',this)">✅ Approve</button><button class="btn-reject" onclick="actW(\''+w.id+'\',\'reject\',this)">❌ Reject</button></div>':'')+
+        (canAct?'<div class="dep-actions" style="margin-top:10px"><button class="btn-approve" onclick="actW(\''+w.id+'\',\'approve\',this)">'+(w.provider==="mgm"?"✅ Approve & send":"✅ Approve")+'</button><button class="btn-reject" onclick="actW(\''+w.id+'\',\'reject\',this)">❌ Reject</button></div>':'')+
+        (w.status==="processing"&&w.provider==="mgm"?'<div class="dep-actions" style="margin-top:10px"><button class="btn-approve" onclick="reconcileW(\''+w.id+'\',this)">↻ Query MGM status</button></div>':'')+
       '</div>';
     }).join("");
   };
@@ -598,8 +624,16 @@
     btns.forEach(function(b){b.disabled=true;});
     var r=await fetch("/api/admin?action=process-withdrawal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({withdrawal_id:id,act,admin_id:adminId})});
     var d=await r.json();
-    window.VitelAuth.toast(d.ok?(act==="approve"?"✅ Approved!":"🚫 Rejected"):("❌ "+d.error));
+    window.VitelAuth.toast(d.ok?(act==="approve"?(d.status==="processing"?"✅ Payout submitted; status is processing":"✅ Approved!"):"🚫 Rejected"):("❌ "+d.error));
     setTimeout(loadWithdrawals,600);
+  };
+
+  window.reconcileW=async function(id,btn){
+    btn.disabled=true; btn.textContent="Querying MGM…";
+    var r=await fetch("/api/admin?action=reconcile-withdrawal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({withdrawal_id:id})});
+    var d=await r.json();
+    window.VitelAuth.toast(d.ok?"✅ MGM status refreshed":"⚠️ "+(d.error||"Unable to query"));
+    setTimeout(loadWithdrawals,500);
   };
 
   /* ── Products ── */
@@ -1032,17 +1066,50 @@
   }
 
   function applyMethod(m){
-    ["manual","paystack","ipayng"].forEach(function(x){document.getElementById("m-"+x).className="m-btn"+(m===x?" on-"+m:"");});
-    var msgs={manual:"🏦 Users are paying via manual bank transfer",paystack:"✅ Users are paying via Paystack",ipayng:"⚡ Users are paying via iPayNG"};
+    ["manual","paystack","ipayng","mgm"].forEach(function(x){document.getElementById("m-"+x).className="m-btn"+(m===x?" on-"+m:"");});
+    var msgs={manual:"🏦 Users are paying via manual bank transfer",paystack:"✅ Users are paying via Paystack",ipayng:"⚡ Users are paying via iPayNG",mgm:"🔗 Users are paying through MGM Pay NGN checkout"};
     document.getElementById("mStatus").textContent=msgs[m]||"";
   }
+
+  async function loadWithdrawalMethod(){
+    var r=await fetch("/api/withdraw?action=method");
+    var d=await r.json();
+    applyWithdrawalMethod(d.method||"manual");
+  }
+  function applyWithdrawalMethod(m){
+    ["manual","mgm"].forEach(function(x){document.getElementById("wm-"+x).className="m-btn"+(m===x?" on-"+(x==="manual"?"manual":"mgm"):"");});
+    document.getElementById("wmStatus").textContent=m==="mgm"?"🏦 New withdrawal requests are routed to MGM Pay after admin approval":"🧾 New withdrawal requests are handled manually after admin approval";
+  }
+
+  window.checkMgmRelay=async function(){
+    var el=document.getElementById("mgmRelayStatus");
+    el.textContent="Checking relay…"; el.style.color="#94A3B8";
+    try{
+      var r=await fetch("/api/admin?action=mgm-health");
+      var d=await r.json();
+      if(d.ok){
+        var deposits=d.deposit_configured?"deposit ready":"deposit key missing";
+        var payouts=d.payout_configured?"payout ready":"payout key missing";
+        el.textContent=(d.configured?"✅ Relay online":"⚠️ Relay online, no gateway keys")+" · "+(d.environment||"unknown")+" · "+deposits+" · "+payouts;
+        el.style.color=d.deposit_configured&&d.payout_configured?"#34D399":"#FCD34D";
+      } else {el.textContent="⚠️ Not ready: "+(d.error||"relay configuration missing");el.style.color="#FCD34D";}
+    }catch(e){el.textContent="⚠️ Relay unavailable";el.style.color="#FCD34D";}
+  };
 
   window.setMethod=async function(m){
     document.getElementById("mStatus").textContent="Switching…";
     var r=await fetch("/api/admin?action=set-method",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({method:m,admin_id:adminId})});
     var d=await r.json();
-    if(d.ok){ applyMethod(m); window.VitelAuth.toast("✅ Switched to "+m); }
-    else { window.VitelAuth.toast("❌ "+d.error); }
+    if(d.ok){ applyMethod(m); window.VitelAuth.toast("✅ Deposit method switched to "+m); }
+    else { await loadMethod(); window.VitelAuth.toast("❌ "+d.error); }
+  };
+
+  window.setWithdrawalMethod=async function(m){
+    document.getElementById("wmStatus").textContent="Switching…";
+    var r=await fetch("/api/admin?action=set-withdrawal-method",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({method:m,admin_id:adminId})});
+    var d=await r.json();
+    if(d.ok){applyWithdrawalMethod(m);window.VitelAuth.toast("✅ Withdrawal method switched to "+m);}
+    else {await loadWithdrawalMethod();window.VitelAuth.toast("❌ "+d.error);}
   };
 
   /* ── Withdrawal lock ── */

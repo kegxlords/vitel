@@ -30,6 +30,7 @@
     .mb-manual   { background: #FEF3C7; color: #92400E; }
     .mb-paystack { background: #D1FAE5; color: #065F46; }
     .mb-ipayng   { background: var(--purple-light); color: var(--purple); }
+    .mb-mgm      { background: #EDE9FE; color: #6D28D9; }
 
     .transfer-info { padding: 16px; }
     .ti-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
@@ -114,6 +115,12 @@
     <div style="font-size:12px;color:var(--muted)">Click Continue to get your transfer details via iPayNG.</div>
   </div>
 
+  <div id="mgmNote" style="display:none;margin:16px;background:#EDE9FE;border-radius:var(--radius-sm);padding:16px;text-align:center">
+    <div style="font-size:28px;margin-bottom:8px">🔗</div>
+    <div style="font-size:14px;font-weight:700;color:#6D28D9;margin-bottom:4px">MGM Pay Secure Checkout</div>
+    <div style="font-size:12px;color:var(--muted)">Continue to MGM Pay to complete your NGN payment. Your Vitel wallet is credited only after payment confirmation.</div>
+  </div>
+
   <div class="narration-box" id="narrationBox" style="display:none">
     <div class="nar-label">⚠️ Use this narration / description</div>
     <div class="nar-code" id="narCode">—</div>
@@ -155,6 +162,13 @@
 <script>
 (function(){
   var selAmt=0, userId="", userEmail="", activeMethod="manual", pollT=null, currentRef="";
+  async function authHeaders(extra){
+    var headers=new Headers(extra||{});
+    var got=await window.sb.auth.getSession();
+    var token=got.data?.session?.access_token;
+    if(token) headers.set("Authorization","Bearer "+token);
+    return headers;
+  }
   function waitSb(cb){if(window.sb&&window.VitelAuth){cb();return;}var t=setInterval(function(){if(window.sb&&window.VitelAuth){clearInterval(t);cb();}},50);}
 
   waitSb(async function(){
@@ -172,6 +186,8 @@
     }catch(e){applyMethod("manual");}
 
     document.getElementById("rechBtn").addEventListener("click", handleRecharge);
+    var initialRef=new URLSearchParams(location.search).get("ref");
+    if(initialRef){currentRef=initialRef;var sb=document.getElementById("statusBar");sb.className="status-bar sb-pending show";sb.textContent="⏳ Confirming your MGM Pay deposit…";startPoll(initialRef,"mgm");}
   });
 
   function applyMethod(m){
@@ -179,16 +195,20 @@
     var card = document.getElementById("methodCard");
     var pNote = document.getElementById("paystackNote");
     var iNote = document.getElementById("ipayngNote");
+    var mNote = document.getElementById("mgmNote");
 
     if(m==="paystack"){
       badge.className="method-badge mb-paystack"; badge.textContent="✅ Paystack — Card & Bank";
-      card.style.display="none"; pNote.style.display="block"; iNote.style.display="none";
+      card.style.display="none"; pNote.style.display="block"; iNote.style.display="none"; mNote.style.display="none";
     } else if(m==="ipayng"){
       badge.className="method-badge mb-ipayng"; badge.textContent="⚡ iPayNG Transfer";
-      card.style.display="none"; pNote.style.display="none"; iNote.style.display="block";
+      card.style.display="none"; pNote.style.display="none"; iNote.style.display="block"; mNote.style.display="none";
+    } else if(m==="mgm"){
+      badge.className="method-badge mb-mgm"; badge.textContent="🔗 MGM Pay — NGN Checkout";
+      card.style.display="none"; pNote.style.display="none"; iNote.style.display="none"; mNote.style.display="block";
     } else {
       badge.className="method-badge mb-manual"; badge.textContent="🏦 Manual Bank Transfer";
-      card.style.display="block"; pNote.style.display="none"; iNote.style.display="none";
+      card.style.display="block"; pNote.style.display="none"; iNote.style.display="none"; mNote.style.display="none";
     }
   }
 
@@ -220,13 +240,14 @@
     btn.disabled=true; btn.textContent="Processing…";
 
     if(activeMethod==="paystack"){ await doPaystack(); }
+    else if(activeMethod==="mgm"){ await doMgm(); }
     else { await doManual(); }
   }
 
   async function doManual(){
     var btn=document.getElementById("rechBtn");
     try{
-      var r=await fetch("/api/deposit?action=initiate-manual",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:userId,amount:selAmt})});
+      var r=await fetch("/api/deposit?action=initiate-manual",{method:"POST",headers:await authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({amount:selAmt})});
       var d=await r.json();
       if(!d.ok){ window.VitelAuth.toast(d.error||"Error"); btn.disabled=false; btn.textContent="Continue"; return; }
       currentRef=d.reference;
@@ -243,7 +264,7 @@
   async function doPaystack(){
     var btn=document.getElementById("rechBtn");
     try{
-      var r=await fetch("/api/deposit?action=initiate-paystack",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:userId,amount:selAmt,email:userEmail})});
+      var r=await fetch("/api/deposit?action=initiate-paystack",{method:"POST",headers:await authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({amount:selAmt})});
       var d=await r.json();
       if(!d.ok){ window.VitelAuth.toast(d.error||"Error"); btn.disabled=false; btn.textContent="Continue"; return; }
       currentRef=d.reference;
@@ -262,13 +283,34 @@
     }catch(e){ window.VitelAuth.toast("Network error"); btn.disabled=false; btn.textContent="Continue"; }
   }
 
+  async function doMgm(){
+    var btn=document.getElementById("rechBtn");
+    var sb=document.getElementById("statusBar");
+    try{
+      var r=await fetch("/api/deposit?action=initiate-mgm",{method:"POST",headers:await authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({amount:selAmt})});
+      var d=await r.json();
+      if(!d.ok){window.VitelAuth.toast(d.error||"Unable to start MGM Pay checkout");btn.disabled=false;btn.textContent="Continue";return;}
+      currentRef=d.reference;
+      if(d.redirect_url){
+        var u=new URL(d.redirect_url);
+        if(u.protocol!=="https:") throw new Error("MGM returned a non-secure checkout URL");
+        location.assign(u.href);return;
+      }
+      sb.className="status-bar sb-pending show";
+      sb.textContent=d.error||"⏳ Creating your secure payment link. Please keep this page open…";
+      btn.textContent="Confirming payment link…";
+      startPoll(currentRef,"mgm");
+    }catch(e){window.VitelAuth.toast(e.message||"Network error");btn.disabled=false;btn.textContent="Continue";}
+  }
+
   function startPoll(ref,src){
     clearInterval(pollT);
     pollT=setInterval(async function(){
       try{
-        var r=await fetch("/api/deposit?action=status&ref="+ref);
+        var r=await fetch("/api/deposit?action=status&ref="+encodeURIComponent(ref),{headers:await authHeaders()});
         var d=await r.json();
         var sb=document.getElementById("statusBar");
+        if(src==="mgm"&&d.provider_redirect_url){clearInterval(pollT);location.assign(d.provider_redirect_url);return;}
         if(d.status==="completed"){
           clearInterval(pollT);
           sb.className="status-bar sb-success show";
