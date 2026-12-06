@@ -31,6 +31,13 @@ function responseStatus(data) {
   const code = statusCode(data);
   return { code, label:data?.status || data?.status_detail || null };
 }
+function safeCheckoutUrl(data) {
+  const value = data?.redirect_url || data?.redirectUrl || data?.payment_url || data?.url || null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
 
 module.exports = async function(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
@@ -65,16 +72,35 @@ module.exports = async function(req, res) {
           const { code, label } = responseStatus(providerData);
           const order = providerData.order_id || providerData.orderId;
           const correctEvent = order === dep.reference && amountMatches(providerData.amount,dep.amount) && String(providerData.currency || "").toUpperCase() === "NGN";
-          if (code !== null && correctEvent) {
-            const { data:eventResult, error:rpcError } = await supabase.rpc("process_mgm_deposit_event", {
-              p_reference:dep.reference,
-              p_payment_id:providerData.payment_id || providerData.paymentId || null,
-              p_amount:Number(providerData.amount),
-              p_currency:"NGN",
-              p_status_code:code,
-              p_payload:{ ...providerData, source:"mgm_query" },
-            });
-            if (rpcError || !eventResult?.ok) console.error("[mgm] deposit event RPC failed", rpcError?.message || eventResult?.error);
+          if (correctEvent) {
+            let eventAccepted = true;
+            if (code !== null) {
+              const { data:eventResult, error:rpcError } = await supabase.rpc("process_mgm_deposit_event", {
+                p_reference:dep.reference,
+                p_payment_id:providerData.payment_id || providerData.paymentId || null,
+                p_amount:Number(providerData.amount),
+                p_currency:"NGN",
+                p_status_code:code,
+                p_payload:{ ...providerData, source:"mgm_query" },
+              });
+              eventAccepted = !rpcError && !!eventResult?.ok;
+              if (!eventAccepted) console.error("[mgm] deposit event RPC failed", rpcError?.message || eventResult?.error);
+            }
+            const checkoutUrl = safeCheckoutUrl(providerData);
+            if (eventAccepted && checkoutUrl && (code === null || [1,2,3].includes(code))) {
+              const update = {
+                provider_redirect_url:checkoutUrl,
+                provider_payment_id:providerData.payment_id || providerData.paymentId || null,
+                provider_payload:{ ...providerData, source:"mgm_query" },
+                provider_checked_at:new Date().toISOString(),
+              };
+              if (code !== null) {
+                update.provider_status = providerData.status || providerData.status_detail || null;
+                update.provider_status_code = code;
+              }
+              const { error:urlError } = await supabase.from("deposits").update(update).eq("id",dep.id).eq("provider","mgm");
+              if (urlError) console.error("[mgm] checkout URL persistence failed", urlError.message);
+            }
           } else {
             console.warn("[mgm] ignored deposit query with missing/mismatched order, amount, currency, or status", label);
           }
@@ -143,9 +169,7 @@ module.exports = async function(req, res) {
   } catch (e) { relayReply = { ok:false, ambiguous:true, error:e.message }; }
   const providerData = gatewayData(relayReply);
   if (relayReply?.ok && providerData && typeof providerData === "object") {
-    const redirect = providerData.redirect_url || providerData.redirectUrl || providerData.payment_url || providerData.url || null;
-    let safeRedirect = null;
-    try { const u = new URL(redirect); if (u.protocol === "https:" && !u.username && !u.password) safeRedirect = u.href; } catch {}
+    const safeRedirect = safeCheckoutUrl(providerData);
     await supabase.from("deposits").update({
       provider_payment_id:providerData.payment_id || providerData.paymentId || null,
       provider_redirect_url:safeRedirect,
@@ -158,5 +182,10 @@ module.exports = async function(req, res) {
   // Keep the order pending. A transport timeout is ambiguous: the browser can
   // poll and the server will query the same order_id instead of creating another.
   console.error("[mgm] deposit creation pending reconciliation", relayReply?.error || "missing_redirect_url");
-  return res.json({ ok:true, pending:true, reference, amount, error:"Payment link is being confirmed. Please retry this page in a moment; do not create another payment." });
+  const pendingMessage = relayReply?.ambiguous
+    ? "Connection to MGM Pay timed out. We are checking this same order; do not create another deposit."
+    : !relayReply?.ok
+      ? "MGM checkout could not be confirmed: " + (relayReply?.error || "relay request failed") + ". Keep this reference and ask support to check the relay before trying again."
+      : "MGM Pay accepted the order but has not returned a checkout link yet. We are checking this same order; do not create another deposit.";
+  return res.json({ ok:true, pending:true, reference, amount, error:pendingMessage });
 };

@@ -187,7 +187,7 @@
 
     document.getElementById("rechBtn").addEventListener("click", handleRecharge);
     var initialRef=new URLSearchParams(location.search).get("ref");
-    if(initialRef){currentRef=initialRef;var sb=document.getElementById("statusBar");sb.className="status-bar sb-pending show";sb.textContent="⏳ Confirming your MGM Pay deposit…";startPoll(initialRef,"mgm");}
+    if(initialRef){currentRef=initialRef;var sb=document.getElementById("statusBar");sb.className="status-bar sb-pending show";sb.textContent="⏳ Confirming your MGM Pay deposit…";document.getElementById("rechBtn").textContent="Confirming payment link…";startPoll(initialRef,"mgm");}
   });
 
   function applyMethod(m){
@@ -235,6 +235,7 @@
   }
 
   async function handleRecharge(){
+    if(activeMethod==="mgm"&&currentRef){ window.VitelAuth.toast("This MGM order is still being checked. Do not start another deposit."); return; }
     if(!selAmt||selAmt<500){ window.VitelAuth.toast("Minimum deposit is ₦500"); return; }
     var btn=document.getElementById("rechBtn");
     btn.disabled=true; btn.textContent="Processing…";
@@ -298,6 +299,7 @@
       }
       sb.className="status-bar sb-pending show";
       sb.textContent=d.error||"⏳ Creating your secure payment link. Please keep this page open…";
+      var pendingUrl=new URL(location.href);pendingUrl.searchParams.set("ref",currentRef);history.replaceState(null,"",pendingUrl.toString());
       btn.textContent="Confirming payment link…";
       startPoll(currentRef,"mgm");
     }catch(e){window.VitelAuth.toast(e.message||"Network error");btn.disabled=false;btn.textContent="Continue";}
