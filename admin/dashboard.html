@@ -80,6 +80,21 @@
     /* Toast */
     #toast { background:#1E293B!important; border:1px solid #334155!important; }
 
+    /* Welcome/contact popup — shown each time an admin visits the dashboard. */
+    #welcomeNotice { width:min(440px,calc(100% - 32px)); padding:0; border:1px solid #334155; border-radius:18px; background:#111C2E; color:#E2E8F0; box-shadow:0 24px 80px rgba(0,0,0,.55); }
+    #welcomeNotice::backdrop { background:rgba(2,6,23,.78); backdrop-filter:blur(4px); }
+    .welcome-inner { padding:26px; }
+    .welcome-kicker { color:#38BDF8; font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+    .welcome-title { margin:8px 0 8px; color:#fff; font-size:23px; font-weight:800; }
+    .welcome-copy { margin:0 0 20px; color:#94A3B8; font-size:14px; line-height:1.6; }
+    .welcome-link { display:flex; align-items:center; gap:12px; margin-top:10px; padding:14px; border:1px solid #334155; border-radius:12px; background:#0F172A; color:#E2E8F0; text-decoration:none; }
+    .welcome-link:hover { border-color:#38BDF8; background:rgba(14,165,233,.08); }
+    .welcome-link-icon { display:grid; width:38px; height:38px; flex:0 0 38px; place-items:center; border-radius:11px; background:rgba(14,165,233,.14); font-size:19px; }
+    .welcome-link-label { display:block; color:#94A3B8; font-size:11px; }
+    .welcome-link-value { display:block; margin-top:2px; color:#fff; font-size:14px; font-weight:700; }
+    .welcome-close { width:100%; margin-top:18px; padding:12px; border:0; border-radius:10px; background:linear-gradient(135deg,var(--purple),var(--sky)); color:#fff; font-size:14px; font-weight:700; cursor:pointer; }
+    .welcome-close:focus-visible,.welcome-link:focus-visible { outline:2px solid #38BDF8; outline-offset:3px; }
+
     /* Pages */
     .apage { display:none; }
     .apage.on { display:block; }
@@ -437,6 +452,23 @@
 
 <div id="toast"></div>
 
+<dialog id="welcomeNotice" aria-labelledby="welcomeNoticeTitle" aria-describedby="welcomeNoticeCopy">
+  <div class="welcome-inner">
+    <div class="welcome-kicker">Vitel Admin</div>
+    <h2 class="welcome-title" id="welcomeNoticeTitle">Welcome to your dashboard</h2>
+    <p class="welcome-copy" id="welcomeNoticeCopy">Stay connected with the Vitel community or reach customer service if you need assistance.</p>
+    <a class="welcome-link" href="https://t.me/+AEOSmeaDh341OWI8" target="_blank" rel="noopener noreferrer">
+      <span class="welcome-link-icon" aria-hidden="true">✈</span>
+      <span><span class="welcome-link-label">Telegram group</span><span class="welcome-link-value">Join the Vitel community</span></span>
+    </a>
+    <a class="welcome-link" href="https://t.me/Vitelsix1" target="_blank" rel="noopener noreferrer">
+      <span class="welcome-link-icon" aria-hidden="true">◎</span>
+      <span><span class="welcome-link-label">Customer service</span><span class="welcome-link-value">@Vitelsix1</span></span>
+    </a>
+    <button class="welcome-close" type="button" onclick="document.getElementById('welcomeNotice').close()">Continue to dashboard</button>
+  </div>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
 <script src="../assets/js/supabase.js" defer></script>
 <script src="../assets/js/auth.js" defer></script>
@@ -464,6 +496,7 @@
   waitSb(async function(){
     var s=await window.VitelAuth.requireAdmin(); if(!s)return;
     adminId=s.user.id;
+    document.getElementById("welcomeNotice").showModal();
     await loadStats();
     await loadDeposits();
     await loadUnmatchedAlerts();
