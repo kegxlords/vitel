@@ -22,7 +22,7 @@
 const { createClient } = require("@supabase/supabase-js");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 const { callMgmRelay, gatewayData, statusCode, amountMatches, formatAmount, callbackUrl, orderId } = require("./mgm");
-const { TIME_ZONE, normalizeHours, minutesFromTime } = require("./withdrawal-hours");
+const { TIME_ZONE, normalizeHours, minutesFromTime } = require("../lib/withdrawal-hours");
 
 async function isAdmin(id) {
   if(!id) return false;

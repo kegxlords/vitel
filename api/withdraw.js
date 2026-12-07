@@ -6,7 +6,7 @@
  */
 const { createClient } = require("@supabase/supabase-js");
 const { BANKS } = require("./mgm");
-const { TIME_ZONE, normalizeHours, isWithinWithdrawalHours, closedMessage } = require("./withdrawal-hours");
+const { TIME_ZONE, normalizeHours, isWithinWithdrawalHours, closedMessage } = require("../lib/withdrawal-hours");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 async function signedInUser(req) {
