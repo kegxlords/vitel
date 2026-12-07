@@ -14,6 +14,9 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SER
 function genRef(prefix, uid) {
   return `${prefix}-${uid.replace(/-/g,"").slice(0,6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 }
+function genMgmRef(uid) {
+  return `MGM${uid.replace(/-/g,"").slice(0,6).toUpperCase()}${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+}
 function genNarration(uid) {
   return `VTL${uid.replace(/-/g,"").slice(0,5).toUpperCase()}${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 }
@@ -183,7 +186,7 @@ module.exports = async function(req, res) {
     return res.json({ ok:true, reference, amount, public_key:process.env.PAYSTACK_PUBLIC_KEY });
   }
 
-  const reference = genRef("MGM", user.id);
+  const reference = genMgmRef(user.id);
   const { data:dep, error:insertError } = await supabase.from("deposits").insert({
     user_id:user.id, amount, reference, status:"pending", method:"mgm", provider:"mgm", created_at:new Date().toISOString(),
   }).select("id").single();
