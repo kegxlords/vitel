@@ -38,6 +38,20 @@ function safeCheckoutUrl(data) {
     return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 }
+function providerFailure(data) {
+  const state = String(data?.state || "").trim().toLowerCase();
+  if (!['fail','failed','error'].includes(state)) return null;
+  const message = String(data?.errorMsg || data?.msg || "");
+  const code = String(data?.errorCode || "");
+  const ipBlocked = /ILLEGAL_IP|IP.{0,24}(NOT.?ALLOW|WHITELIST|BLACKLIST)/i.test(message);
+  return {
+    code,
+    status:ipBlocked ? "gateway_rejected_ip_not_allowed" : "gateway_rejected",
+    message:ipBlocked
+      ? "MGM Pay rejected the request because the cPanel server's outbound IP is not authorized. Do not create another deposit until Vitel confirms the IP allowlist is fixed."
+      : `MGM Pay rejected this deposit request${code ? ` (code ${code})` : ""}. Do not create another deposit until Vitel support checks this order.`,
+  };
+}
 
 module.exports = async function(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
@@ -70,9 +84,18 @@ module.exports = async function(req, res) {
         const providerData = gatewayData(query);
         if (query.ok && providerData && typeof providerData === "object") {
           const { code, label } = responseStatus(providerData);
+          const failure = providerFailure(providerData);
           const order = providerData.order_id || providerData.orderId;
           const correctEvent = order === dep.reference && amountMatches(providerData.amount,dep.amount) && String(providerData.currency || "").toUpperCase() === "NGN";
-          if (correctEvent) {
+          if (failure) {
+            const { error:failureError } = await supabase.from("deposits").update({
+              status:"rejected",
+              provider_status:failure.status,
+              provider_payload:{ state:providerData.state, errorCode:failure.code, source:"mgm_query" },
+              provider_checked_at:new Date().toISOString(),
+            }).eq("id",dep.id).eq("status","pending");
+            if (failureError) console.error("[mgm] failed-order status update failed", failureError.message);
+          } else if (correctEvent) {
             let eventAccepted = true;
             if (code !== null) {
               const { data:eventResult, error:rpcError } = await supabase.rpc("process_mgm_deposit_event", {
@@ -169,6 +192,17 @@ module.exports = async function(req, res) {
   } catch (e) { relayReply = { ok:false, ambiguous:true, error:e.message }; }
   const providerData = gatewayData(relayReply);
   if (relayReply?.ok && providerData && typeof providerData === "object") {
+    const failure = providerFailure(providerData);
+    if (failure) {
+      const { error:failureError } = await supabase.from("deposits").update({
+        status:"rejected",
+        provider_status:failure.status,
+        provider_payload:{ state:providerData.state, errorCode:failure.code, source:"mgm_create" },
+        provider_checked_at:new Date().toISOString(),
+      }).eq("id",dep.id).eq("status","pending");
+      if (failureError) console.error("[mgm] rejected-order status update failed", failureError.message);
+      return res.json({ ok:true, failed:true, reference, amount, error:failure.message });
+    }
     const safeRedirect = safeCheckoutUrl(providerData);
     await supabase.from("deposits").update({
       provider_payment_id:providerData.payment_id || providerData.paymentId || null,

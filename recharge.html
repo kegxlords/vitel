@@ -292,6 +292,7 @@
       var d=await r.json();
       if(!d.ok){window.VitelAuth.toast(d.error||"Unable to start MGM Pay checkout");btn.disabled=false;btn.textContent="Continue";return;}
       currentRef=d.reference;
+      if(d.failed){sb.className="status-bar sb-failed show";sb.textContent=d.error+" Reference: "+currentRef;btn.textContent="MGM Pay unavailable";btn.disabled=true;return;}
       if(d.redirect_url){
         var u=new URL(d.redirect_url);
         if(u.protocol!=="https:") throw new Error("MGM returned a non-secure checkout URL");
@@ -322,7 +323,9 @@
         if(d.status==="rejected"){
           clearInterval(pollT);
           sb.className="status-bar sb-failed show";
-          sb.textContent="❌ Deposit rejected. Please contact support.";
+          sb.textContent=d.provider_status==="gateway_rejected_ip_not_allowed"
+            ? "❌ MGM Pay blocked the cPanel server's outbound IP. Vitel must have the IP allowlisted before another deposit is attempted. Reference: "+ref
+            : "❌ Deposit rejected. Please contact support. Reference: "+ref;
         }
       }catch(e){console.warn(e);}
     },6000);
