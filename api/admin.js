@@ -29,6 +29,27 @@ async function isAdmin(id) {
   return !!data?.is_admin;
 }
 
+const DEFAULT_MANUAL_ACCOUNT = Object.freeze({
+  bank_name:"Smartcash PSB",
+  account_number:"1098584634",
+  account_name:"Lenient Enuensowu",
+});
+const MANUAL_ACCOUNT_KEYS = Object.freeze({
+  bank_name:"manual_bank_name",
+  account_number:"manual_account_number",
+  account_name:"manual_account_name",
+});
+
+async function getManualAccountSettings() {
+  const keys = Object.values(MANUAL_ACCOUNT_KEYS);
+  const { data,error } = await supabase.from("site_settings").select("key,value").in("key",keys);
+  if(error) throw error;
+  const values = Object.fromEntries((data||[]).map(row=>[row.key,row.value]));
+  return Object.fromEntries(Object.entries(MANUAL_ACCOUNT_KEYS).map(([field,key])=>[
+    field, String(values[key] || DEFAULT_MANUAL_ACCOUNT[field]),
+  ]));
+}
+
 function withdrawalNetAmount(w) {
   if (w?.net_amount !== null && w?.net_amount !== undefined) {
     const net = Number(w.net_amount);
@@ -202,6 +223,14 @@ module.exports = async function(req, res) {
       return res.json({ ok:true, min, max });
     }
 
+    if(action==="manual-account") {
+      try {
+        return res.json({ ok:true, ...await getManualAccountSettings() });
+      } catch(e) {
+        return res.status(500).json({ ok:false, error:e.message || "Unable to load deposit account details" });
+      }
+    }
+
     if(action==="mgm-health") {
       const health = await callMgmRelay("health");
       return res.status(health.ok ? 200 : 503).json({ ok:health.ok, configured:!!health.configured, deposit_configured:!!health.deposit_configured, payout_configured:!!health.payout_configured, environment:health.environment || null, error:health.error || null });
@@ -273,6 +302,26 @@ module.exports = async function(req, res) {
     const { error } = await supabase.from("site_settings").upsert({ key:"withdrawal_method", value:method, updated_at:new Date().toISOString() });
     if(error) return res.status(500).json({ error:error.message });
     return res.json({ ok:true, method });
+  }
+
+  if(action==="set-manual-account") {
+    const body = req.body || {};
+    const bank_name = String(body.bank_name || "").trim();
+    const account_number = String(body.account_number || "").replace(/\s/g,"");
+    const account_name = String(body.account_name || "").trim();
+    if(!bank_name || bank_name.length > 80) return res.status(400).json({ ok:false, error:"Enter a bank name (maximum 80 characters)" });
+    if(!/^\d{8,20}$/.test(account_number)) return res.status(400).json({ ok:false, error:"Account number must contain 8–20 digits" });
+    if(!account_name || account_name.length > 100) return res.status(400).json({ ok:false, error:"Enter an account name (maximum 100 characters)" });
+
+    const now = new Date().toISOString();
+    const { error } = await supabase.from("site_settings").upsert([
+      { key:MANUAL_ACCOUNT_KEYS.bank_name, value:bank_name, updated_at:now },
+      { key:MANUAL_ACCOUNT_KEYS.account_number, value:account_number, updated_at:now },
+      { key:MANUAL_ACCOUNT_KEYS.account_name, value:account_name, updated_at:now },
+    ]);
+    if(error) return res.status(500).json({ ok:false, error:error.message });
+    console.info("[admin] manual deposit account details updated", { actor_id:admin_id });
+    return res.json({ ok:true, bank_name, account_number, account_name });
   }
 
   if(action==="set-withdrawal-lock") {

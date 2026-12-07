@@ -10,6 +10,11 @@ const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
 const { callMgmRelay, gatewayData, statusCode, amountMatches, formatAmount, callbackUrl, appBaseUrl } = require("./mgm");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+const DEFAULT_MANUAL_ACCOUNT = Object.freeze({
+  bank_name:"Smartcash PSB",
+  account_number:"1098584634",
+  account_name:"Lenient Enuensowu",
+});
 
 function genRef(prefix, uid) {
   return `${prefix}-${uid.replace(/-/g,"").slice(0,6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
@@ -26,6 +31,17 @@ async function signedInUser(req) {
 async function activeMethod() {
   const { data } = await supabase.from("site_settings").select("value").eq("key","deposit_method").maybeSingle();
   return data?.value || "manual";
+}
+async function manualAccountDetails() {
+  const keys = ["manual_bank_name","manual_account_number","manual_account_name"];
+  const { data,error } = await supabase.from("site_settings").select("key,value").in("key",keys);
+  if(error) throw error;
+  const values = Object.fromEntries((data||[]).map(row=>[row.key,row.value]));
+  return {
+    bank_name:String(values.manual_bank_name || DEFAULT_MANUAL_ACCOUNT.bank_name),
+    account_number:String(values.manual_account_number || DEFAULT_MANUAL_ACCOUNT.account_number),
+    account_name:String(values.manual_account_name || DEFAULT_MANUAL_ACCOUNT.account_name),
+  };
 }
 function responseStatus(data) {
   const code = statusCode(data);
@@ -71,7 +87,12 @@ module.exports = async function(req, res) {
   const { action } = req.query;
 
   if (req.method === "GET" && action === "method") {
-    return res.json({ ok:true, method:await activeMethod() });
+    try {
+      const [method,account] = await Promise.all([activeMethod(),manualAccountDetails()]);
+      return res.json({ ok:true, method, ...account });
+    } catch(e) {
+      return res.status(500).json({ ok:false, error:"Unable to load deposit settings" });
+    }
   }
 
   if (req.method === "GET" && action === "status") {
@@ -164,6 +185,9 @@ module.exports = async function(req, res) {
   const { data:profile } = await supabase.from("profiles").select("full_name,email").eq("id",user.id).maybeSingle();
 
   if (action === "initiate-manual") {
+    let account;
+    try { account=await manualAccountDetails(); }
+    catch(e) { return res.status(500).json({ ok:false, error:"Unable to load deposit account details" }); }
     const reference = genRef("MAN", user.id);
     const { data:dep, error } = await supabase.from("deposits").insert({
       user_id:user.id, amount, reference, sender_name:senderName, narration:null, status:"pending", method:"manual", provider:"manual",
@@ -174,7 +198,7 @@ module.exports = async function(req, res) {
       const { notifyDeposit } = require("./telegram");
       await notifyDeposit({ id:dep.id, amount, sender_name:senderName, user_name:profile?.full_name || "Unknown", user_email:profile?.email || "" });
     } catch (e) { console.warn("[deposit] Telegram notify failed:", e.message); }
-    return res.json({ ok:true, reference, sender_name:senderName, amount, bank_name:"Kuda", account_number:"2006173953", account_name:"Enuenwosu Eze lenient" });
+    return res.json({ ok:true, reference, sender_name:senderName, amount, ...account });
   }
 
   if (action === "initiate-paystack") {

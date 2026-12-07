@@ -79,12 +79,12 @@
     <div id="methodBadge" class="method-badge mb-manual">🏦 Manual Bank Transfer</div>
     <div id="methodContent">
       <div class="transfer-info">
-        <div class="ti-row"><span class="ti-label">Bank</span><span class="ti-val">Kuda</span></div>
+        <div class="ti-row"><span class="ti-label">Bank</span><span class="ti-val" id="depositBankName">Smartcash PSB</span></div>
         <div class="ti-row">
           <span class="ti-label">Account Number</span>
-          <span><span class="ti-val" id="acctNo">2006173953</span><button class="copy-btn" onclick="cp('acctNo')">COPY</button></span>
+          <span><span class="ti-val" id="acctNo">1098584634</span><button class="copy-btn" onclick="cp('acctNo')">COPY</button></span>
         </div>
-        <div class="ti-row"><span class="ti-label">Account Name</span><span class="ti-val">Enuenwosu Eze lenient</span></div>
+        <div class="ti-row"><span class="ti-label">Account Name</span><span class="ti-val" id="depositAccountName">Lenient Enuensowu</span></div>
         <div class="ti-row">
           <span class="ti-label">Amount</span>
           <span><span class="ti-val" id="ti-amt">—</span><button class="copy-btn" id="tiAmtCopy" onclick="cp('ti-amt')" style="display:none">COPY</button></span>
@@ -179,6 +179,7 @@
       var r=await fetch("/api/deposit?action=method");
       var d=await r.json();
       activeMethod=d.method||"manual";
+      applyManualAccount(d);
       applyMethod(activeMethod);
     }catch(e){applyMethod("manual");}
 
@@ -211,6 +212,12 @@
       card.style.display="block"; pNote.style.display="none"; iNote.style.display="none"; mNote.style.display="none";
     }
     updateSubmitButton();
+  }
+
+  function applyManualAccount(details){
+    if(details?.bank_name) document.getElementById("depositBankName").textContent=details.bank_name;
+    if(details?.account_number) document.getElementById("acctNo").textContent=details.account_number;
+    if(details?.account_name) document.getElementById("depositAccountName").textContent=details.account_name;
   }
 
   window.pickAmt=function(el){
@@ -254,6 +261,7 @@
       var r=await fetch("/api/deposit?action=initiate-manual",{method:"POST",headers:await authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({amount:selAmt,sender_name:senderName})});
       var d=await r.json();
       if(!d.ok){ window.VitelAuth.toast(d.error||"Error"); updateSubmitButton(); return; }
+      applyManualAccount(d);
       currentRef=d.reference;
       document.getElementById("senderName").readOnly=true;
       btn.textContent="Waiting for approval…";
