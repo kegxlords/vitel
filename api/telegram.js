@@ -52,6 +52,12 @@ async function answerCallback(callback_query_id, text) {
 
 // ── Notify admin of new deposit (called by deposit.js) ────────────────────────
 // This function is exported so deposit.js can import and call it.
+function escapeTelegramHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, function(ch) {
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch];
+  });
+}
+
 async function notifyDeposit(deposit) {
   if(!BOT_TOKEN || !ADMIN_CHAT) return;
   const text =
@@ -59,7 +65,7 @@ async function notifyDeposit(deposit) {
     `👤 User: ${deposit.user_name || "Unknown"}\n` +
     `📧 Email: ${deposit.user_email || "—"}\n` +
     `💰 Amount: <b>₦${Number(deposit.amount).toLocaleString()}</b>\n` +
-    `🏷 Narration: <code>${deposit.narration}</code>\n` +
+    `🧾 Sender name: <b>${escapeTelegramHtml(deposit.sender_name || "—")}</b>\n` +
     `🆔 Deposit ID: <code>${deposit.id}</code>\n` +
     `⏰ Time: ${new Date().toLocaleString("en-NG")}`;
 
@@ -167,7 +173,9 @@ module.exports = async function handler(req, res) {
           `💳 <b>Pending Deposit</b>\n` +
           `👤 ${d.profiles?.full_name||"Unknown"} (${d.profiles?.email||""})\n` +
           `💰 ₦${Number(d.amount).toLocaleString()}\n` +
-          `🏷 Narration: <code>${d.narration||"—"}</code>\n` +
+          (d.sender_name
+            ? `🧾 Sender name: <b>${escapeTelegramHtml(d.sender_name)}</b>\n`
+            : `🏷 Legacy narration: <code>${escapeTelegramHtml(d.narration||"—")}</code>\n`) +
           `🆔 <code>${d.id}</code>`;
         await sendMessage(ADMIN_CHAT, t, {
           inline_keyboard:[[

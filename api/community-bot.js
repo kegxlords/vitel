@@ -90,11 +90,11 @@ async function getDepositGuideText() {
   return "📋 <b>How to Deposit on Vitel</b>\n\n" +
     "1️⃣ Open the app → tap <b>Recharge</b>\n" +
     "2️⃣ Choose an amount (min ₦500) or enter a custom one\n" +
-    "3️⃣ You'll see a bank account + a unique <b>narration code</b>\n" +
-    "4️⃣ Transfer the exact amount — and type the narration code as your transfer description\n" +
-    "5️⃣ Your wallet credits automatically, usually within minutes\n" +
+    "3️⃣ Transfer the exact amount to the bank account shown\n" +
+    "4️⃣ Enter the sender name as shown on the bank transfer and tap <b>Submit Deposit</b>\n" +
+    "5️⃣ Your request will appear for admin review; your wallet is credited after approval\n" +
     "6️⃣ Head to <b>Products</b> to invest and start earning daily! 🚀\n\n" +
-    "⚠️ Forgetting the narration code is the #1 reason deposits get delayed — always include it!";
+    "⚠️ Enter the sender name exactly as it appears in your bank transfer details.";
 }
 
 async function getWithdrawalGuideText() {

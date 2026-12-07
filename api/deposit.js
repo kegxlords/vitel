@@ -17,9 +17,6 @@ function genRef(prefix, uid) {
 function genMgmRef(uid) {
   return `MGM${uid.replace(/-/g,"").slice(0,6).toUpperCase()}${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 }
-function genNarration(uid) {
-  return `VTL${uid.replace(/-/g,"").slice(0,5).toUpperCase()}${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-}
 async function signedInUser(req) {
   const m = String(req.headers?.authorization || "").match(/^Bearer\s+(.+)$/i);
   if (!m) return null;
@@ -159,22 +156,25 @@ module.exports = async function(req, res) {
   const expectedMethod = action === "initiate-manual" ? "manual" : action === "initiate-paystack" ? "paystack" : action === "initiate-mgm" ? "mgm" : null;
   if (!expectedMethod) return res.status(400).json({ ok:false, error:"Unknown action: " + action });
   if (method !== expectedMethod) return res.status(409).json({ ok:false, error:"This deposit method is not currently active" });
+  const senderName = String(req.body?.sender_name || "").replace(/[\u0000-\u001F\u007F]/g," ").replace(/\s+/g," ").trim();
+  if (action === "initiate-manual" && (senderName.length < 2 || senderName.length > 100)) {
+    return res.status(400).json({ ok:false, error:"Enter the sender name shown on the bank transfer (2–100 characters)" });
+  }
 
   const { data:profile } = await supabase.from("profiles").select("full_name,email").eq("id",user.id).maybeSingle();
 
   if (action === "initiate-manual") {
     const reference = genRef("MAN", user.id);
-    const narration = genNarration(user.id);
     const { data:dep, error } = await supabase.from("deposits").insert({
-      user_id:user.id, amount, reference, narration, status:"pending", method:"manual", provider:"manual",
+      user_id:user.id, amount, reference, sender_name:senderName, narration:null, status:"pending", method:"manual", provider:"manual",
       created_at:new Date().toISOString(),
     }).select("id").single();
     if (error) return res.status(500).json({ ok:false, error:error.message });
     try {
       const { notifyDeposit } = require("./telegram");
-      await notifyDeposit({ id:dep.id, amount, narration, user_name:profile?.full_name || "Unknown", user_email:profile?.email || "" });
+      await notifyDeposit({ id:dep.id, amount, sender_name:senderName, user_name:profile?.full_name || "Unknown", user_email:profile?.email || "" });
     } catch (e) { console.warn("[deposit] Telegram notify failed:", e.message); }
-    return res.json({ ok:true, reference, narration, amount, bank_name:"Kuda", account_number:"2006173953", account_name:"Enuenwosu Eze lenient" });
+    return res.json({ ok:true, reference, sender_name:senderName, amount, bank_name:"Kuda", account_number:"2006173953", account_name:"Enuenwosu Eze lenient" });
   }
 
   if (action === "initiate-paystack") {

@@ -218,16 +218,15 @@ module.exports = async function handler(req, res) {
       await clearSession(chatId);
       await sendMessage(chatId,
         "👋 <b>Welcome to Vitel Deposit Bot!</b>\n\n" +
-        "After making your bank transfer, send me your <b>narration code</b> " +
-        "(e.g. <code>VTLA1B2C3D4E5F</code>) and I'll check it for you.\n\n" +
-        "⚠️ You must include the narration in your transfer description — otherwise we can't match your payment."
+        "For a new manual deposit, open <b>Recharge</b>, transfer the exact amount, enter the sender name shown by your bank, and tap <b>Submit Deposit</b>.\n\n" +
+        "For an older deposit that already has a narration code, send that code here and I'll check it for you."
       );
       return res.status(200).json({ ok: true });
     }
 
     if (text === "/cancel") {
       await clearSession(chatId);
-      await sendMessage(chatId, "Cancelled. Send me your narration code whenever you're ready.");
+      await sendMessage(chatId, "Cancelled. Submit new manual deposits from Recharge with the sender name, or send a narration code for an older request.");
       return res.status(200).json({ ok: true });
     }
 
@@ -308,7 +307,7 @@ module.exports = async function handler(req, res) {
 
     await sendMessage(chatId,
       "🤔 I couldn't find a pending deposit matching that.\n\n" +
-      "Send me your narration code from the Recharge page (e.g. <code>VTLA1B2C3D4E5F</code>), or /start for help."
+      "For new manual deposits, submit the sender name on the Recharge page. This bot only checks older narration-code requests; send /start for help."
     );
     return res.status(200).json({ ok: true });
   }

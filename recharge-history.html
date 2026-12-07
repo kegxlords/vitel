@@ -61,11 +61,12 @@
     if(!list.length){ el.innerHTML='<div class="empty"><div class="empty-icon">📥</div><p>No deposits found.</p></div>'; return; }
     el.innerHTML=list.map(function(d){
       var sc="s-"+(d.status||"pending");
+      var senderName=String(d.sender_name||"").replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});
       return '<div class="list-item">'+
         '<div class="li-left">'+
           '<div class="li-title">Deposit <span class="dep-status '+sc+'">'+d.status+'</span></div>'+
           '<div class="li-sub">'+new Date(d.created_at).toLocaleString()+'</div>'+
-          (d.narration?'<div class="li-sub" style="font-family:monospace;color:var(--purple)">'+d.narration+'</div>':'')+
+          (d.sender_name?'<div class="li-sub">Sender name: '+senderName+'</div>':(d.narration?'<div class="li-sub" style="font-family:monospace;color:var(--purple)">'+d.narration+'</div>':''))+
         '</div>'+
         '<div class="li-right"><div class="li-amount credit">+'+window.VitelAuth.money(d.amount)+'</div></div>'+
       '</div>';

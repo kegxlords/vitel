@@ -39,14 +39,6 @@
     .ti-val   { font-size: 14px; font-weight: 700; color: var(--text); }
     .copy-btn { padding: 4px 10px; border-radius: 6px; background: var(--purple-light); color: var(--purple); font-size: 11px; font-weight: 700; border: none; cursor: pointer; margin-left: 6px; }
 
-    .narration-box {
-      background: linear-gradient(135deg, var(--purple-light), var(--sky-light));
-      border-radius: var(--radius-sm); padding: 14px 16px; margin: 0 16px; text-align: center;
-    }
-    .nar-label { font-size: 11px; font-weight: 700; color: var(--purple); text-transform: uppercase; letter-spacing: .06em; }
-    .nar-code  { font-size: 22px; font-weight: 800; color: var(--purple); letter-spacing: .1em; margin: 6px 0; }
-    .nar-hint  { font-size: 11px; color: var(--muted); }
-
     .status-bar { margin: 12px 16px 0; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; display: none; }
     .status-bar.show { display: block; }
     .sb-pending { background: #D1FAE5; color: #065F46; }
@@ -101,6 +93,12 @@
     </div>
   </div>
 
+  <div id="senderNameWrap" style="display:none;padding:0 16px 12px">
+    <label for="senderName" style="font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px">Sender name (as shown by your bank)</label>
+    <input class="field-input" type="text" id="senderName" maxlength="100" autocomplete="off" placeholder="Enter the name on the bank transfer"/>
+    <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5">Transfer the exact amount first, then enter the sender name and tap Submit Deposit for admin review.</div>
+  </div>
+
   <!-- Shown only for Paystack — no static account number needed -->
   <div id="paystackNote" style="display:none;margin:16px;background:var(--sky-light);border-radius:var(--radius-sm);padding:16px;text-align:center">
     <div style="font-size:28px;margin-bottom:8px">💳</div>
@@ -121,13 +119,6 @@
     <div style="font-size:12px;color:var(--muted)">Continue to MGM Pay to complete your NGN payment. Your Vitel wallet is credited only after payment confirmation.</div>
   </div>
 
-  <div class="narration-box" id="narrationBox" style="display:none">
-    <div class="nar-label">⚠️ Use this narration / description</div>
-    <div class="nar-code" id="narCode">—</div>
-    <button class="copy-btn" style="margin-top:4px;padding:6px 14px;font-size:12px" onclick="cp('narCode')">COPY NARRATION</button>
-    <p class="nar-hint" style="margin-top:6px">Include this code in your bank transfer description</p>
-  </div>
-
   <div class="status-bar" id="statusBar"></div>
 
   <div style="padding:16px">
@@ -143,8 +134,8 @@
       <li style="font-size:12px;color:var(--sky-dark);padding-left:12px;position:relative">
         <span style="position:absolute;left:0">•</span>Transfer the exact amount shown
       </li>
-      <li style="font-size:12px;color:var(--sky-dark);padding-left:12px;position:relative">
-        <span style="position:absolute;left:0">•</span>Use the narration code for faster approval
+      <li id="manualSenderInstruction" style="font-size:12px;color:var(--sky-dark);padding-left:12px;position:relative">
+        <span style="position:absolute;left:0">•</span>For manual transfers, enter the sender name shown on the bank transfer before submitting
       </li>
       <li style="font-size:12px;color:var(--sky-dark);padding-left:12px;position:relative">
         <span style="position:absolute;left:0">•</span>Approval takes 5–30 minutes
@@ -162,6 +153,12 @@
 <script>
 (function(){
   var selAmt=0, userId="", userEmail="", activeMethod="manual", pollT=null, currentRef="";
+  function updateSubmitButton(){
+    var btn=document.getElementById("rechBtn");
+    var senderName=document.getElementById("senderName").value.trim();
+    btn.textContent=activeMethod==="manual"?"Submit Deposit":"Continue";
+    btn.disabled=selAmt<500||(activeMethod==="manual"&&senderName.length<2);
+  }
   async function authHeaders(extra){
     var headers=new Headers(extra||{});
     var got=await window.sb.auth.getSession();
@@ -185,6 +182,7 @@
       applyMethod(activeMethod);
     }catch(e){applyMethod("manual");}
 
+    document.getElementById("senderName").addEventListener("input",updateSubmitButton);
     document.getElementById("rechBtn").addEventListener("click", handleRecharge);
     var initialRef=new URLSearchParams(location.search).get("ref");
     if(initialRef){currentRef=initialRef;var sb=document.getElementById("statusBar");sb.className="status-bar sb-pending show";sb.textContent="⏳ Confirming your MGM Pay deposit…";document.getElementById("rechBtn").textContent="Confirming payment link…";startPoll(initialRef,"mgm");}
@@ -196,6 +194,8 @@
     var pNote = document.getElementById("paystackNote");
     var iNote = document.getElementById("ipayngNote");
     var mNote = document.getElementById("mgmNote");
+    document.getElementById("senderNameWrap").style.display=m==="manual"?"block":"none";
+    document.getElementById("manualSenderInstruction").style.display=m==="manual"?"list-item":"none";
 
     if(m==="paystack"){
       badge.className="method-badge mb-paystack"; badge.textContent="✅ Paystack — Card & Bank";
@@ -210,6 +210,7 @@
       badge.className="method-badge mb-manual"; badge.textContent="🏦 Manual Bank Transfer";
       card.style.display="block"; pNote.style.display="none"; iNote.style.display="none"; mNote.style.display="none";
     }
+    updateSubmitButton();
   }
 
   window.pickAmt=function(el){
@@ -218,14 +219,14 @@
     document.getElementById("customAmt").value="";
     selAmt=Number(el.dataset.v);
     updateAmtDisplay();
-    document.getElementById("rechBtn").disabled=false;
+    updateSubmitButton();
   };
 
   window.onCustomAmt=function(v){
     document.querySelectorAll(".amt-chip").forEach(function(c){c.classList.remove("on");});
     selAmt=Number(v)||0;
     updateAmtDisplay();
-    document.getElementById("rechBtn").disabled=selAmt<500;
+    updateSubmitButton();
   };
 
   function updateAmtDisplay(){
@@ -237,6 +238,7 @@
   async function handleRecharge(){
     if(activeMethod==="mgm"&&currentRef){ window.VitelAuth.toast("This MGM order is still being checked. Do not start another deposit."); return; }
     if(!selAmt||selAmt<500){ window.VitelAuth.toast("Minimum deposit is ₦500"); return; }
+    if(activeMethod==="manual"&&document.getElementById("senderName").value.trim().length<2){ window.VitelAuth.toast("Enter the sender name shown on the bank transfer"); return; }
     var btn=document.getElementById("rechBtn");
     btn.disabled=true; btn.textContent="Processing…";
 
@@ -247,19 +249,19 @@
 
   async function doManual(){
     var btn=document.getElementById("rechBtn");
+    var senderName=document.getElementById("senderName").value.replace(/\s+/g," ").trim();
     try{
-      var r=await fetch("/api/deposit?action=initiate-manual",{method:"POST",headers:await authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({amount:selAmt})});
+      var r=await fetch("/api/deposit?action=initiate-manual",{method:"POST",headers:await authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({amount:selAmt,sender_name:senderName})});
       var d=await r.json();
-      if(!d.ok){ window.VitelAuth.toast(d.error||"Error"); btn.disabled=false; btn.textContent="Continue"; return; }
+      if(!d.ok){ window.VitelAuth.toast(d.error||"Error"); updateSubmitButton(); return; }
       currentRef=d.reference;
-      document.getElementById("narCode").textContent=d.narration;
-      document.getElementById("narrationBox").style.display="block";
+      document.getElementById("senderName").readOnly=true;
       btn.textContent="Waiting for approval…";
       var sb=document.getElementById("statusBar");
       sb.className="status-bar sb-pending show";
-      sb.textContent="⏳ Transfer sent? We'll credit your wallet once approved.";
+      sb.textContent="⏳ Deposit submitted for admin review. Sender name: "+(d.sender_name||senderName)+".";
       startPoll(currentRef,"manual");
-    }catch(e){ window.VitelAuth.toast("Network error"); btn.disabled=false; btn.textContent="Continue"; }
+    }catch(e){ window.VitelAuth.toast("Network error"); updateSubmitButton(); }
   }
 
   async function doPaystack(){

@@ -514,11 +514,12 @@
     if(!deps.length){ el.innerHTML='<div style="text-align:center;color:#64748B;padding:32px;font-size:14px">No deposits found.</div>'; return; }
     el.innerHTML=deps.map(function(dep){
       var name=dep.profiles?.full_name||dep.profiles?.email||"User";
+      var senderName=String(dep.sender_name||"").replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];});
       var sColor={pending:"#FCD34D",completed:"#34D399",rejected:"#f87171"}[dep.status]||"#94A3B8";
       var canAct=dep.status==="pending";
       return '<div class="dep-row">'+
         '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
-          '<div><div class="dep-name">'+name+'</div><div class="dep-meta">'+dep.profiles?.email+' · '+new Date(dep.created_at).toLocaleString()+'</div><div class="dep-meta" style="font-family:monospace">Ref: '+dep.reference+'</div></div>'+
+          '<div><div class="dep-name">'+name+'</div><div class="dep-meta">'+dep.profiles?.email+' · '+new Date(dep.created_at).toLocaleString()+'</div><div class="dep-meta" style="font-family:monospace">Ref: '+dep.reference+'</div>'+(dep.sender_name?'<div class="dep-meta" style="color:#E2E8F0;font-weight:700">Sender name: '+senderName+'</div>':'')+'</div>'+
           '<div style="text-align:right"><div class="dep-amt">₦'+Number(dep.amount).toLocaleString()+'</div><div style="font-size:11px;font-weight:700;color:'+sColor+'">'+dep.status.toUpperCase()+'</div></div>'+
         '</div>'+
         (dep.narration?'<div class="dep-nar"><span class="dep-nar-code">'+dep.narration+'</span><button onclick="copyTxt(\''+dep.narration+'\')" style="background:none;border:none;color:#FCD34D;font-size:11px;cursor:pointer;font-weight:700">COPY</button></div>':'')+
