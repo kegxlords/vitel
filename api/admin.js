@@ -16,6 +16,8 @@
  * POST ?action=delete-product               → delete product
  * POST ?action=toggle-product               → lock/unlock product
  * POST ?action=set-admin                    → make user admin
+ * POST ?action=ban-user                     → ban/unban a user
+ * POST ?action=impersonate-user             → generate a one-time user sign-in link
  */
 const { createClient } = require("@supabase/supabase-js");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -128,7 +130,15 @@ module.exports = async function(req, res) {
     if(action==="users") {
       const { data,error } = await supabase.from("profiles").select("*,wallets(balance)").order("created_at",{ascending:false}).limit(200);
       if(error) return res.status(500).json({ error:error.message });
-      return res.json({ ok:true, users:data||[] });
+      const { data:authData,error:authError } = await supabase.auth.admin.listUsers({ page:1, perPage:1000 });
+      if(authError) return res.status(500).json({ error:authError.message });
+      const authUsers = new Map((authData?.users||[]).map(u=>[u.id,u]));
+      const users = (data||[]).map(profile=>{
+        const authUser = authUsers.get(profile.id);
+        const bannedUntil = authUser?.banned_until ? Date.parse(authUser.banned_until) : NaN;
+        return { ...profile, is_banned:Number.isFinite(bannedUntil) && bannedUntil > Date.now() };
+      });
+      return res.json({ ok:true, users });
     }
 
     if(action==="products") {
@@ -484,6 +494,52 @@ module.exports = async function(req, res) {
     const { error } = await supabase.from("profiles").update({ is_admin:!!is_admin }).eq("id",target.id);
     if(error) return res.status(500).json({ error:error.message });
     return res.json({ ok:true });
+  }
+
+  if(action==="ban-user") {
+    const { target_user_id, banned } = req.body || {};
+    if(!target_user_id || typeof banned !== "boolean") return res.status(400).json({ ok:false, error:"target_user_id and a boolean banned value are required" });
+    if(target_user_id === admin_id) return res.status(403).json({ ok:false, error:"You cannot ban your own admin account" });
+
+    const { data:target,error:lookupError } = await supabase.from("profiles").select("id,is_admin").eq("id",target_user_id).maybeSingle();
+    if(lookupError) return res.status(500).json({ ok:false, error:lookupError.message });
+    if(!target) return res.status(404).json({ ok:false, error:"User not found" });
+    if(target.is_admin) return res.status(403).json({ ok:false, error:"Admin accounts cannot be banned here" });
+
+    // Supabase Auth blocks future sign-ins and token refreshes for the user.
+    // A very long duration acts as an indefinite ban; "none" removes it.
+    const { data,error } = await supabase.auth.admin.updateUserById(target_user_id, {
+      ban_duration:banned ? "876000h" : "none",
+    });
+    if(error) return res.status(500).json({ ok:false, error:error.message });
+    console.info("[admin] user ban state changed", { actor_id:admin_id, target_user_id, banned });
+    return res.json({ ok:true, banned, banned_until:data?.user?.banned_until || null });
+  }
+
+  if(action==="impersonate-user") {
+    const { target_user_id } = req.body || {};
+    if(!target_user_id) return res.status(400).json({ ok:false, error:"target_user_id required" });
+    if(target_user_id === admin_id) return res.status(403).json({ ok:false, error:"You cannot impersonate your own admin account" });
+
+    const { data:target,error:lookupError } = await supabase.from("profiles").select("id,is_admin").eq("id",target_user_id).maybeSingle();
+    if(lookupError) return res.status(500).json({ ok:false, error:lookupError.message });
+    if(!target) return res.status(404).json({ ok:false, error:"User not found" });
+    if(target.is_admin) return res.status(403).json({ ok:false, error:"Admin accounts cannot be impersonated here" });
+
+    const { data:authData,error:authError } = await supabase.auth.admin.getUserById(target_user_id);
+    if(authError) return res.status(500).json({ ok:false, error:authError.message });
+    const email = authData?.user?.email;
+    if(!email) return res.status(400).json({ ok:false, error:"This user does not have an email address for a sign-in link" });
+    const bannedUntil = authData?.user?.banned_until ? Date.parse(authData.user.banned_until) : NaN;
+    if(Number.isFinite(bannedUntil) && bannedUntil > Date.now()) return res.status(409).json({ ok:false, error:"Unban this user before generating an impersonation link" });
+
+    const { data:linkData,error:linkError } = await supabase.auth.admin.generateLink({ type:"magiclink", email });
+    if(linkError) return res.status(500).json({ ok:false, error:linkError.message });
+    const actionLink = linkData?.properties?.action_link;
+    if(!actionLink) return res.status(500).json({ ok:false, error:"Supabase did not return a sign-in link" });
+
+    console.info("[admin] one-time impersonation link generated", { actor_id:admin_id, target_user_id });
+    return res.json({ ok:true, action_link:actionLink });
   }
 
   if(action==="create-gift-code") {
