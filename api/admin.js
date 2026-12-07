@@ -194,6 +194,41 @@ module.exports = async function(req, res) {
   if(req.method!=="POST") return res.status(405).json({ error:"Method not allowed" });
 
   // ── POSTs ─────────────────────────────────────────────────────────────────
+  if(action==="query-mgm-deposit") {
+    const { deposit_id } = req.body || {};
+    if(!deposit_id) return res.status(400).json({ ok:false, error:"deposit_id required" });
+    const { data:dep, error:depError } = await supabase.from("deposits")
+      .select("id,reference,amount,status,provider").eq("id",deposit_id).limit(1).maybeSingle();
+    if(depError) return res.status(500).json({ ok:false, error:depError.message });
+    if(!dep || dep.provider!=="mgm") return res.status(404).json({ ok:false, error:"MGM deposit not found" });
+    if(dep.status!=="rejected") return res.status(409).json({ ok:false, error:"Only rejected MGM deposits can be checked here" });
+
+    const query = await callMgmRelay("query_deposit", { order_id:dep.reference });
+    if(!query?.ok) {
+      const detail = query?.body?.data || query?.body || {};
+      return res.status(502).json({
+        ok:false,
+        error:query?.error || "MGM status query failed",
+        error_code:detail.errorCode || detail.error_code || null,
+        message:detail.errorMsg || detail.msg || null,
+      });
+    }
+    const data = gatewayData(query);
+    if(!data || typeof data!=="object") return res.status(502).json({ ok:false, error:"MGM returned an empty status response" });
+    return res.json({ ok:true, data:{
+      reference:dep.reference,
+      amount:Number(dep.amount),
+      state:data.state || null,
+      error_code:data.errorCode || data.error_code || null,
+      message:data.errorMsg || data.msg || data.status_detail || null,
+      status:data.status || null,
+      status_code:statusCode(data),
+      currency:data.currency || null,
+      order_id:data.order_id || data.orderId || null,
+      has_checkout_url:!!(data.redirect_url || data.redirectUrl || data.payment_url || data.url),
+    }});
+  }
+
   if(action==="set-method") {
     const { method } = req.body;
     if(!["manual","paystack","ipayng","mgm"].includes(method)) return res.status(400).json({ error:"Invalid method" });

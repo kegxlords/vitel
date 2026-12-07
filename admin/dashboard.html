@@ -523,6 +523,7 @@
         '</div>'+
         (dep.narration?'<div class="dep-nar"><span class="dep-nar-code">'+dep.narration+'</span><button onclick="copyTxt(\''+dep.narration+'\')" style="background:none;border:none;color:#FCD34D;font-size:11px;cursor:pointer;font-weight:700">COPY</button></div>':'')+
         (canAct?'<div class="dep-actions">'+(dep.provider==="mgm"?'<span class="dep-meta" style="align-self:center">Waiting for verified MGM Pay confirmation</span>':'<button class="btn-approve" onclick="actDep(\''+dep.id+'\',\'approve\',this)">✅ Approve</button>')+'<button class="btn-reject" onclick="actDep(\''+dep.id+'\',\'reject\',this)">❌ Reject</button></div>':'')+
+        (dep.provider==="mgm"&&dep.status==="rejected"?'<div class="dep-actions" style="margin-top:8px"><button class="btn-approve" onclick="queryMgmDeposit(\''+dep.id+'\',this)">↻ Query MGM error details</button><div id="mgm-query-'+dep.id+'" class="dep-meta" style="align-self:center;white-space:normal"></div></div>':'')+
       '</div>';
     }).join("");
   };
@@ -541,6 +542,25 @@
     window.VitelAuth.toast(d.ok?(act==="approve"?"✅ Approved!":"🚫 Rejected"):("❌ "+d.error));
     setTimeout(loadDeposits,600);
     loadStats();
+  };
+
+  window.queryMgmDeposit=async function(id,btn){
+    var result=document.getElementById("mgm-query-"+id);
+    btn.disabled=true;btn.textContent="Querying MGM…";
+    result.textContent="Checking the existing MGM order only; no new payment will be submitted.";
+    try{
+      var r=await fetch("/api/admin?action=query-mgm-deposit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({deposit_id:id})});
+      var d=await r.json();
+      if(!d.ok){result.textContent="MGM query failed: "+(d.message||d.error||"unknown error");return;}
+      var p=d.data||{},parts=[];
+      if(p.state)parts.push("state="+p.state);
+      if(p.error_code)parts.push("errorCode="+p.error_code);
+      if(p.message)parts.push("message="+p.message);
+      if(p.status)parts.push("status="+p.status);
+      if(p.status_code!==null&&p.status_code!==undefined)parts.push("status_code="+p.status_code);
+      result.textContent=parts.length?parts.join(" · "):"MGM returned no explanatory error message for this order.";
+    }catch(e){result.textContent="MGM query failed: "+(e.message||"network error");}
+    finally{btn.disabled=false;btn.textContent="↻ Query MGM error details";}
   };
 
   /* ── Unmatched bank alerts (Gmail parsing misses) ── */
