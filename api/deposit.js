@@ -161,7 +161,7 @@ module.exports = async function(req, res) {
       const { notifyDeposit } = require("./telegram");
       await notifyDeposit({ id:dep.id, amount, narration, user_name:profile?.full_name || "Unknown", user_email:profile?.email || "" });
     } catch (e) { console.warn("[deposit] Telegram notify failed:", e.message); }
-    return res.json({ ok:true, reference, narration, amount, bank_name:"OPay", account_number:"6556493720", account_name:"OLUWANIFEMI ABDULLAHI OLUDE" });
+    return res.json({ ok:true, reference, narration, amount, bank_name:"Kuda", account_number:"2006173953", account_name:"Enuenwosu Eze lenient" });
   }
 
   if (action === "initiate-paystack") {
