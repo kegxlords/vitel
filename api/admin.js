@@ -203,12 +203,14 @@ module.exports = async function(req, res) {
     if(!dep || dep.provider!=="mgm") return res.status(404).json({ ok:false, error:"MGM deposit not found" });
     if(dep.status!=="rejected") return res.status(409).json({ ok:false, error:"Only rejected MGM deposits can be checked here" });
 
+    const relayHealth = await callMgmRelay("health");
     const query = await callMgmRelay("query_deposit", { order_id:dep.reference });
     if(!query?.ok) {
       const detail = query?.body?.data || query?.body || {};
       return res.status(502).json({
         ok:false,
         error:query?.error || "MGM status query failed",
+        environment:relayHealth?.environment || null,
         error_code:detail.errorCode || detail.error_code || null,
         message:detail.errorMsg || detail.msg || null,
       });
@@ -218,6 +220,7 @@ module.exports = async function(req, res) {
     return res.json({ ok:true, data:{
       reference:dep.reference,
       amount:Number(dep.amount),
+      environment:relayHealth?.environment || null,
       state:data.state || null,
       error_code:data.errorCode || data.error_code || null,
       message:data.errorMsg || data.msg || data.status_detail || null,

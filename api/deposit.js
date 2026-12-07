@@ -52,6 +52,16 @@ function providerFailure(data) {
       : `MGM Pay rejected this deposit request${code ? ` (code ${code})` : ""}. Do not create another deposit until Vitel support checks this order.`,
   };
 }
+function providerFailurePayload(data, source) {
+  const payload = { source };
+  for (const key of ["state", "errorCode", "errorMsg", "msg"]) {
+    const value = data?.[key];
+    if (value !== undefined && value !== null && value !== "") {
+      payload[key] = String(value).slice(0, 500);
+    }
+  }
+  return payload;
+}
 
 module.exports = async function(req, res) {
   res.setHeader("Access-Control-Allow-Origin","*");
@@ -91,7 +101,7 @@ module.exports = async function(req, res) {
             const { error:failureError } = await supabase.from("deposits").update({
               status:"rejected",
               provider_status:failure.status,
-              provider_payload:{ state:providerData.state, errorCode:failure.code, source:"mgm_query" },
+              provider_payload:providerFailurePayload(providerData,"mgm_query"),
               provider_checked_at:new Date().toISOString(),
             }).eq("id",dep.id).eq("status","pending");
             if (failureError) console.error("[mgm] failed-order status update failed", failureError.message);
@@ -197,7 +207,7 @@ module.exports = async function(req, res) {
       const { error:failureError } = await supabase.from("deposits").update({
         status:"rejected",
         provider_status:failure.status,
-        provider_payload:{ state:providerData.state, errorCode:failure.code, source:"mgm_create" },
+        provider_payload:providerFailurePayload(providerData,"mgm_create"),
         provider_checked_at:new Date().toISOString(),
       }).eq("id",dep.id).eq("status","pending");
       if (failureError) console.error("[mgm] rejected-order status update failed", failureError.message);

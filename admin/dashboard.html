@@ -551,8 +551,9 @@
     try{
       var r=await fetch("/api/admin?action=query-mgm-deposit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({deposit_id:id})});
       var d=await r.json();
-      if(!d.ok){result.textContent="MGM query failed: "+(d.message||d.error||"unknown error");return;}
+      if(!d.ok){result.textContent="MGM query failed"+(d.environment?" ("+d.environment+")":"")+": "+(d.message||d.error||"unknown error");return;}
       var p=d.data||{},parts=[];
+      if(p.environment)parts.push("environment="+p.environment);
       if(p.state)parts.push("state="+p.state);
       if(p.error_code)parts.push("errorCode="+p.error_code);
       if(p.message)parts.push("message="+p.message);
