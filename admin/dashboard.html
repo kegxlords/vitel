@@ -378,6 +378,22 @@
         </div>
         <button onclick="saveWithdrawalLimits()" style="width:100%;padding:11px;border-radius:10px;border:none;background:linear-gradient(135deg,var(--purple),var(--sky));color:#fff;font-weight:700;font-size:13px;cursor:pointer">Save Limits</button>
         <div id="limitsAlert" class="alert" style="margin-top:10px"></div>
+
+        <div style="height:1px;background:#334155;margin:16px 0"></div>
+        <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px">Daily Withdrawal Hours</div>
+        <div style="font-size:11px;color:#64748B;line-height:1.5;margin-bottom:10px">Nigeria time (WAT). The opening time is inclusive; requests are closed at the end time.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+          <div>
+            <label style="font-size:11px;font-weight:600;color:#94A3B8;margin-bottom:5px;display:block" for="withdrawalStartTime">Opens</label>
+            <input id="withdrawalStartTime" type="time" value="09:00" style="width:100%;padding:10px 12px;border-radius:8px;border:1.5px solid #334155;background:#0F172A;color:#fff;font-size:13px"/>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:600;color:#94A3B8;margin-bottom:5px;display:block" for="withdrawalEndTime">Closes</label>
+            <input id="withdrawalEndTime" type="time" value="18:00" style="width:100%;padding:10px 12px;border-radius:8px;border:1.5px solid #334155;background:#0F172A;color:#fff;font-size:13px"/>
+          </div>
+        </div>
+        <button onclick="saveWithdrawalHours()" style="width:100%;padding:11px;border-radius:10px;border:none;background:linear-gradient(135deg,var(--purple),var(--sky));color:#fff;font-weight:700;font-size:13px;cursor:pointer">Save Withdrawal Hours</button>
+        <div id="withdrawalHoursAlert" class="alert" style="margin-top:10px"></div>
       </div>
     </div>
 
@@ -1297,6 +1313,8 @@
     if(d.ok){
       document.getElementById("minWithdrawInput").value = d.min;
       document.getElementById("maxWithdrawInput").value = d.max;
+      document.getElementById("withdrawalStartTime").value = d.start_time || "09:00";
+      document.getElementById("withdrawalEndTime").value = d.end_time || "18:00";
     }
   }
 
@@ -1313,6 +1331,22 @@
       al.className = "alert";
     } else {
       al.textContent = d.error||"Error"; al.className = "alert alert-error show";
+    }
+  };
+
+  window.saveWithdrawalHours=async function(){
+    var start_time = document.getElementById("withdrawalStartTime").value;
+    var end_time = document.getElementById("withdrawalEndTime").value;
+    var al = document.getElementById("withdrawalHoursAlert");
+    al.className = "alert";
+    var r = await fetch("/api/admin?action=set-withdrawal-hours",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({start_time,end_time,admin_id:adminId})});
+    var d = await r.json();
+    if(d.ok){
+      window.VitelAuth.toast("Withdrawal hours updated (Nigeria time)");
+      al.className = "alert";
+    } else {
+      al.textContent = d.error || "Unable to save withdrawal hours";
+      al.className = "alert alert-error show";
     }
   };
 

@@ -6,6 +6,7 @@
  */
 const { createClient } = require("@supabase/supabase-js");
 const { BANKS } = require("./mgm");
+const { TIME_ZONE, normalizeHours, isWithinWithdrawalHours, closedMessage } = require("../lib/withdrawal-hours");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 async function signedInUser(req) {
@@ -30,8 +31,9 @@ module.exports = async function(req, res) {
     return res.json({ ok:true, locked:s.withdrawals_locked === "true" });
   }
   if (req.method === "GET" && req.query.action === "limits") {
-    const s = await settings(["min_withdraw","max_withdraw","withdrawal_fee_rate"]);
-    return res.json({ ok:true, min:Number(s.min_withdraw || 300), max:Number(s.max_withdraw || 0), fee_rate:Number(s.withdrawal_fee_rate || 0) });
+    const s = await settings(["min_withdraw","max_withdraw","withdrawal_fee_rate","withdrawal_start_time","withdrawal_end_time"]);
+    const hours = normalizeHours(s);
+    return res.json({ ok:true, min:Number(s.min_withdraw || 300), max:Number(s.max_withdraw || 0), fee_rate:Number(s.withdrawal_fee_rate || 0), start_time:hours.start, end_time:hours.end, timezone:TIME_ZONE });
   }
   if (req.method === "GET" && req.query.action === "method") {
     const s = await settings(["withdrawal_method"]);
@@ -50,8 +52,10 @@ module.exports = async function(req, res) {
 
   const user = await signedInUser(req);
   if (!user) return res.status(401).json({ ok:false, error:"Authentication required" });
-  const s = await settings(["withdrawals_locked","min_withdraw","max_withdraw","withdrawal_method"]);
+  const s = await settings(["withdrawals_locked","min_withdraw","max_withdraw","withdrawal_method","withdrawal_start_time","withdrawal_end_time"]);
   if (s.withdrawals_locked === "true") return res.json({ ok:false, error:"Withdrawals are temporarily paused. Please check back later." });
+  const hours = normalizeHours(s);
+  if (!isWithinWithdrawalHours(hours)) return res.json({ ok:false, error:closedMessage(hours) });
 
   const amount = Number(req.body?.amount);
   const accountNumber = String(req.body?.account_number || "").replace(/\s/g,"");
