@@ -384,9 +384,11 @@
     <div class="a-card">
       <div class="a-card-title">Manual Account Details</div>
       <div style="padding:14px;font-size:14px;line-height:2;color:#94A3B8">
-        <div>Bank: <strong style="color:#fff">Kuda</strong></div>
-        <div>Account: <strong style="color:#fff">2006173953</strong></div>
-        <div>Name: <strong style="color:#fff">Enuenwosu Eze lenient</strong></div>
+        <div class="a-field"><label class="a-label" for="manualBankName">Bank name</label><input class="a-input" id="manualBankName" maxlength="80" placeholder="e.g. Smartcash PSB"/></div>
+        <div class="a-field"><label class="a-label" for="manualAccountNumber">Account number</label><input class="a-input" id="manualAccountNumber" type="text" inputmode="numeric" maxlength="20" placeholder="8–20 digits"/></div>
+        <div class="a-field"><label class="a-label" for="manualAccountName">Account name</label><input class="a-input" id="manualAccountName" maxlength="100" placeholder="Account holder name"/></div>
+        <button id="manualAccountSaveBtn" onclick="saveManualAccount()" style="width:100%;padding:11px;border-radius:10px;border:none;background:linear-gradient(135deg,var(--purple),var(--sky));color:#fff;font-weight:700;font-size:13px;cursor:pointer">Save Deposit Account</button>
+        <div id="manualAccountAlert" class="alert" style="margin-top:10px"></div>
       </div>
     </div>
     <div class="a-card">
@@ -493,6 +495,7 @@
     checkMgmRelay();
     await loadWithdrawalLock();
     await loadWithdrawalLimits();
+    await loadManualAccountDetails();
   });
 
   /* ── Page nav ── */
@@ -1154,6 +1157,44 @@
   };
 
   /* ── Method ── */
+  async function loadManualAccountDetails(){
+    var alert=document.getElementById("manualAccountAlert");
+    try{
+      var r=await fetch("/api/admin?action=manual-account");
+      var d=await r.json();
+      if(!r.ok||!d.ok) throw new Error(d.error||"Unable to load deposit account details");
+      document.getElementById("manualBankName").value=d.bank_name||"";
+      document.getElementById("manualAccountNumber").value=d.account_number||"";
+      document.getElementById("manualAccountName").value=d.account_name||"";
+      alert.className="alert";
+    }catch(e){alert.textContent=e.message||"Unable to load deposit account details";alert.className="alert alert-error show";}
+  }
+
+  window.saveManualAccount=async function(){
+    var btn=document.getElementById("manualAccountSaveBtn");
+    var alert=document.getElementById("manualAccountAlert");
+    var bank_name=document.getElementById("manualBankName").value.trim();
+    var account_number=document.getElementById("manualAccountNumber").value.replace(/\s/g,"");
+    var account_name=document.getElementById("manualAccountName").value.trim();
+    alert.className="alert";
+    if(!bank_name||!/^\d{8,20}$/.test(account_number)||!account_name){
+      alert.textContent="Enter a bank name, an 8–20 digit account number, and account name.";
+      alert.className="alert alert-error show";return;
+    }
+    btn.disabled=true;btn.textContent="Saving…";
+    try{
+      var r=await fetch("/api/admin?action=set-manual-account",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bank_name,account_number,account_name})});
+      var d=await r.json();
+      if(!r.ok||!d.ok) throw new Error(d.error||"Unable to save deposit account details");
+      document.getElementById("manualBankName").value=d.bank_name;
+      document.getElementById("manualAccountNumber").value=d.account_number;
+      document.getElementById("manualAccountName").value=d.account_name;
+      alert.textContent="Deposit account details saved.";alert.className="alert alert-success show";
+      window.VitelAuth.toast("Deposit account details saved");
+    }catch(e){alert.textContent=e.message||"Unable to save deposit account details";alert.className="alert alert-error show";}
+    finally{btn.disabled=false;btn.textContent="Save Deposit Account";}
+  };
+
   async function loadMethod(){
     var r=await fetch("/api/deposit?action=method");
     var d=await r.json();
