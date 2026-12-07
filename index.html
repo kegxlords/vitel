@@ -43,6 +43,15 @@
   <meta name="theme-color" content="#080D18"/>
   <meta name="color-scheme" content="dark"/>
   <link rel="stylesheet" href="assets/css/dark-theme.css?v=20261205"/>
+  <script>
+    (function () {
+      var fragment = new URLSearchParams(location.hash.slice(1));
+      var query = new URLSearchParams(location.search);
+      if (fragment.get('type') === 'recovery' || query.get('type') === 'recovery') {
+        location.replace('/reset-password.html' + location.search + location.hash);
+      }
+    })();
+  </script>
 </head>
 <body data-supabase-url="YOUR_SUPABASE_URL" data-supabase-anon="YOUR_SUPABASE_ANON_KEY">
 
