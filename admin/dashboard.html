@@ -518,7 +518,7 @@
       var canAct=dep.status==="pending";
       return '<div class="dep-row">'+
         '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
-          '<div><div class="dep-name">'+name+'</div><div class="dep-meta">'+dep.profiles?.email+' · '+new Date(dep.created_at).toLocaleString()+'</div></div>'+
+          '<div><div class="dep-name">'+name+'</div><div class="dep-meta">'+dep.profiles?.email+' · '+new Date(dep.created_at).toLocaleString()+'</div><div class="dep-meta" style="font-family:monospace">Ref: '+dep.reference+'</div></div>'+
           '<div style="text-align:right"><div class="dep-amt">₦'+Number(dep.amount).toLocaleString()+'</div><div style="font-size:11px;font-weight:700;color:'+sColor+'">'+dep.status.toUpperCase()+'</div></div>'+
         '</div>'+
         (dep.narration?'<div class="dep-nar"><span class="dep-nar-code">'+dep.narration+'</span><button onclick="copyTxt(\''+dep.narration+'\')" style="background:none;border:none;color:#FCD34D;font-size:11px;cursor:pointer;font-weight:700">COPY</button></div>':'')+
