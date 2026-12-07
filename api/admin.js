@@ -22,6 +22,7 @@
 const { createClient } = require("@supabase/supabase-js");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 const { callMgmRelay, gatewayData, statusCode, amountMatches, formatAmount, callbackUrl, orderId } = require("./mgm");
+const { TIME_ZONE, normalizeHours, minutesFromTime } = require("./withdrawal-hours");
 
 async function isAdmin(id) {
   if(!id) return false;
@@ -217,10 +218,12 @@ module.exports = async function(req, res) {
     }
 
     if(action==="withdrawal-limits") {
-      const { data } = await supabase.from("site_settings").select("key,value").in("key",["min_withdraw","max_withdraw"]);
+      const { data } = await supabase.from("site_settings").select("key,value").in("key",["min_withdraw","max_withdraw","withdrawal_start_time","withdrawal_end_time"]);
       const min = Number(data?.find(s=>s.key==="min_withdraw")?.value || 300);
       const max = Number(data?.find(s=>s.key==="max_withdraw")?.value || 0);
-      return res.json({ ok:true, min, max });
+      const settings = Object.fromEntries((data||[]).map(s=>[s.key,s.value]));
+      const hours = normalizeHours(settings);
+      return res.json({ ok:true, min, max, start_time:hours.start, end_time:hours.end, timezone:TIME_ZONE });
     }
 
     if(action==="manual-account") {
@@ -345,6 +348,25 @@ module.exports = async function(req, res) {
       { key:"max_withdraw", value:String(maxNum), updated_at:new Date().toISOString() },
     ]);
     return res.json({ ok:true, min:minNum, max:maxNum });
+  }
+
+  if(action==="set-withdrawal-hours") {
+    const { start_time, end_time } = req.body || {};
+    const startMinutes = minutesFromTime(start_time);
+    const endMinutes = minutesFromTime(end_time);
+    if(startMinutes === null || endMinutes === null) {
+      return res.status(400).json({ ok:false, error:"Enter valid start and end times" });
+    }
+    if(startMinutes >= endMinutes) {
+      return res.status(400).json({ ok:false, error:"The closing time must be later than the opening time on the same day" });
+    }
+    const now = new Date().toISOString();
+    const { error } = await supabase.from("site_settings").upsert([
+      { key:"withdrawal_start_time", value:start_time, updated_at:now },
+      { key:"withdrawal_end_time", value:end_time, updated_at:now },
+    ]);
+    if(error) return res.status(500).json({ ok:false, error:error.message });
+    return res.json({ ok:true, start_time, end_time, timezone:TIME_ZONE });
   }
 
   if(action==="adjust-wallet") {

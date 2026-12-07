@@ -32,6 +32,7 @@
     <div class="bal-label">Available Balance</div>
     <div class="bal-amount" id="balance">₦0.00</div>
     <div class="min-note" id="limitsNote">Loading limits…</div>
+    <div class="min-note" id="hoursNote" style="margin-top:4px">Daily withdrawal hours: loading…</div>
   </div>
 
   <div class="section">
@@ -103,6 +104,12 @@
   var uid="", balance=0, selectedCard=null, showManual=false, withdrawalMethod="manual";
   var minW=300, maxW=0, feeRate=0; // maxW=0 means no maximum enforced
   function money(value){return "₦"+Number(value||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function displayTime(value){
+    var match=/^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value||""));
+    if(!match)return value;
+    var hour=Number(match[1]), minute=match[2];
+    return (hour%12||12)+":"+minute+" "+(hour>=12?"PM":"AM");
+  }
   function updateFeePreview(){
     var amount=Number(document.getElementById("amount").value)||0;
     var el=document.getElementById("feePreview");
@@ -164,6 +171,7 @@
       minW = limData.min||300;
       maxW = limData.max||0;
       feeRate = Number(limData.fee_rate)||0;
+      document.getElementById("hoursNote").textContent = "Daily withdrawal hours: "+displayTime(limData.start_time||"09:00")+"–"+displayTime(limData.end_time||"18:00")+" WAT (Nigeria time)";
       updateMethodNote();
       document.getElementById("limitsNote").textContent =
         maxW > 0
