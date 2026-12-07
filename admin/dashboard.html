@@ -622,12 +622,17 @@
     if(!ws.length){ el.innerHTML='<div style="text-align:center;color:#64748B;padding:32px;font-size:14px">No withdrawals found.</div>'; return; }
     el.innerHTML=ws.map(function(w){
       var name=w.profiles?.full_name||w.profiles?.email||"User";
+      var requested=Number(w.amount)||0;
+      var feeRate=Number(w.fee_rate)||0;
+      var fee=Number(w.fee_amount)||0;
+      var net=w.net_amount===null||w.net_amount===undefined?requested:Number(w.net_amount);
+      var money=function(value){return Number(value||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});};
       var canAct=w.status==="pending";
       var sColor={pending:"#FCD34D",processing:"#A78BFA",approved:"#34D399",rejected:"#f87171"}[w.status]||"#94A3B8";
       return '<div class="dep-row">'+
         '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
           '<div><div class="dep-name">'+name+' <span style="font-size:10px;color:'+(w.provider==="mgm"?"#A78BFA":"#94A3B8")+'">'+(w.provider==="mgm"?"MGM PAY":"MANUAL")+'</span></div><div class="dep-meta">'+w.bank_name+' · '+w.account_number+'</div><div class="dep-meta">'+w.account_name+' · '+new Date(w.created_at).toLocaleString()+'</div>'+(w.provider_order_id?'<div class="dep-meta">Order: '+w.provider_order_id+' · MGM status: '+(w.provider_status||w.provider_status_code||"—")+'</div>':'')+'</div>'+
-          '<div style="text-align:right"><div class="dep-amt">₦'+Number(w.amount).toLocaleString()+'</div><div style="font-size:11px;font-weight:700;color:'+sColor+'">'+w.status.toUpperCase()+'</div></div>'+
+          '<div style="text-align:right"><div class="dep-amt">Request ₦'+money(requested)+'</div><div class="dep-meta">Fee ('+feeRate+'%): ₦'+money(fee)+'</div><div class="dep-meta" style="font-weight:700;color:#34D399">Net payout: ₦'+money(net)+'</div><div style="font-size:11px;font-weight:700;color:'+sColor+'">'+w.status.toUpperCase()+'</div></div>'+
         '</div>'+
         (canAct?'<div class="dep-actions" style="margin-top:10px"><button class="btn-approve" onclick="actW(\''+w.id+'\',\'approve\',this)">'+(w.provider==="mgm"?"✅ Approve & send":"✅ Approve")+'</button><button class="btn-reject" onclick="actW(\''+w.id+'\',\'reject\',this)">❌ Reject</button></div>':'')+
         (w.status==="processing"&&w.provider==="mgm"?'<div class="dep-actions" style="margin-top:10px"><button class="btn-approve" onclick="reconcileW(\''+w.id+'\',this)">↻ Query MGM status</button></div>':'')+

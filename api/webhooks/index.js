@@ -57,10 +57,11 @@ module.exports = async function(req, res) {
       return setPlain(res,200,"SUCCESS");
     }
 
-    const { data:w, error } = await supabase.from("withdrawals").select("id,user_id,amount,status,provider_order_id")
+    const { data:w, error } = await supabase.from("withdrawals").select("*")
       .eq("provider_order_id",order).eq("provider","mgm").maybeSingle();
     if(error) return setPlain(res,500,"RETRY");
-    if(!w || !amountMatches(amount,w.amount)) return setPlain(res,404,"NOT_FOUND");
+    const payoutAmount = Number(w?.net_amount ?? w?.amount);
+    if(!w || !amountMatches(amount,payoutAmount)) return setPlain(res,404,"NOT_FOUND");
     const { data:result, error:rpcError } = await supabase.rpc("process_mgm_withdrawal_event", {
       p_order_id:order,
       p_settlement_id:data.settlement_id || data.settlementId || null,
@@ -71,9 +72,9 @@ module.exports = async function(req, res) {
     });
     if(rpcError || !result?.ok) return setPlain(res,500,"RETRY");
     if(result.terminal && result.status === "approved") {
-      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Completed", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} was confirmed successful by the payout provider.` });
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Completed", content:`Your withdrawal request of ₦${Number(w.amount).toLocaleString()} was completed. Fee: ₦${Number(w.fee_amount||0).toLocaleString()}; payout received: ₦${payoutAmount.toLocaleString()}.` });
     } else if(result.terminal && result.status === "rejected") {
-      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Returned", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} failed or was returned. The funds have been refunded to your wallet.` });
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Returned", content:`Your withdrawal request of ₦${Number(w.amount).toLocaleString()} failed or was returned. The full amount was refunded to your wallet.` });
     }
     return setPlain(res,200,"SUCCESS");
   }

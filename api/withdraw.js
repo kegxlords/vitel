@@ -30,8 +30,8 @@ module.exports = async function(req, res) {
     return res.json({ ok:true, locked:s.withdrawals_locked === "true" });
   }
   if (req.method === "GET" && req.query.action === "limits") {
-    const s = await settings(["min_withdraw","max_withdraw"]);
-    return res.json({ ok:true, min:Number(s.min_withdraw || 300), max:Number(s.max_withdraw || 0) });
+    const s = await settings(["min_withdraw","max_withdraw","withdrawal_fee_rate"]);
+    return res.json({ ok:true, min:Number(s.min_withdraw || 300), max:Number(s.max_withdraw || 0), fee_rate:Number(s.withdrawal_fee_rate || 0) });
   }
   if (req.method === "GET" && req.query.action === "method") {
     const s = await settings(["withdrawal_method"]);
@@ -60,6 +60,7 @@ module.exports = async function(req, res) {
   const minW = Number(s.min_withdraw || 300);
   const maxW = Number(s.max_withdraw || 0);
   if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ ok:false, error:"Enter a valid withdrawal amount" });
+  if (Number(amount.toFixed(2)) !== amount) return res.status(400).json({ ok:false, error:"Withdrawal amounts can have at most two decimal places" });
   if (amount < minW) return res.json({ ok:false, error:`Minimum withdrawal is ₦${minW.toLocaleString()}` });
   if (maxW > 0 && amount > maxW) return res.json({ ok:false, error:`Maximum withdrawal is ₦${maxW.toLocaleString()}` });
   if (!/^\d{10}$/.test(accountNumber) || !accountName) return res.status(400).json({ ok:false, error:"Enter a valid 10-digit bank account and account name" });
@@ -75,6 +76,11 @@ module.exports = async function(req, res) {
   }
   if (!bankName) return res.status(400).json({ ok:false, error:"Bank name is required" });
 
+  const { data:purchases, error:purchaseError } = await supabase.from("user_products")
+    .select("id").eq("user_id",user.id).limit(1);
+  if (purchaseError) return res.status(500).json({ ok:false, error:"Unable to verify package purchase" });
+  if (!purchases?.length) return res.status(403).json({ ok:false, error:"Purchase at least one package before requesting a withdrawal" });
+
   const { data:reservation, error } = await supabase.rpc("create_withdrawal_request", {
     p_user_id:user.id,
     p_amount:amount,
@@ -86,7 +92,7 @@ module.exports = async function(req, res) {
   });
   if (error) return res.status(500).json({ ok:false, error:error.message });
   if (!reservation?.ok) {
-    const messages = { insufficient_balance:"Insufficient balance", wallet_not_found:"Wallet not found", valid_mgm_bank_code_required:"Select a supported Nigerian bank" };
+    const messages = { insufficient_balance:"Insufficient balance", wallet_not_found:"Wallet not found", valid_mgm_bank_code_required:"Select a supported Nigerian bank", package_purchase_required:"Purchase at least one package before requesting a withdrawal" };
     return res.status(400).json({ ok:false, error:messages[reservation?.error] || "Unable to create withdrawal request" });
   }
 
@@ -96,9 +102,14 @@ module.exports = async function(req, res) {
     await notifyWithdrawal({
       id:reservation.withdrawal_id, amount, bank_name:bankName, bank_code:bankCode,
       account_number:accountNumber, account_name:accountName, provider:method,
+      fee_rate:Number(reservation.fee_rate ?? 0), fee_amount:Number(reservation.fee_amount ?? 0), net_amount:Number(reservation.net_amount ?? amount),
       user_name:profile?.full_name || "Unknown", user_email:profile?.email || "",
     });
   } catch (e) { console.warn("[withdraw] Telegram notify failed:", e.message); }
 
-  return res.json({ ok:true, withdrawal_id:reservation.withdrawal_id, provider:method });
+  return res.json({
+    ok:true, withdrawal_id:reservation.withdrawal_id, provider:method,
+    amount:Number(reservation.amount ?? amount), fee_rate:Number(reservation.fee_rate ?? 0),
+    fee_amount:Number(reservation.fee_amount ?? 0), net_amount:Number(reservation.net_amount ?? amount),
+  });
 };

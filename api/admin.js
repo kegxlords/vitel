@@ -27,20 +27,29 @@ async function isAdmin(id) {
   return !!data?.is_admin;
 }
 
+function withdrawalNetAmount(w) {
+  if (w?.net_amount !== null && w?.net_amount !== undefined) {
+    const net = Number(w.net_amount);
+    if (Number.isFinite(net)) return net;
+  }
+  return Number(w?.amount) || 0;
+}
+
 async function applyMgmWithdrawalEvent(w, expectedOrderId, data) {
   if(!data || typeof data !== "object") return { ok:false, error:"Missing MGM status data" };
   const returnedOrder = data.order_id || data.orderId;
   if(!returnedOrder || returnedOrder !== expectedOrderId) return { ok:false, error:"MGM order ID missing or mismatched" };
   const code = statusCode(data);
   if(code === null) return { ok:false, error:"MGM status code missing" };
-  if(!amountMatches(data.amount, w.amount) || String(data.currency || "").toUpperCase() !== "NGN") {
+  const payoutAmount = withdrawalNetAmount(w);
+  if(!amountMatches(data.amount, payoutAmount) || String(data.currency || "").toUpperCase() !== "NGN") {
     return { ok:false, error:"MGM payout result did not match order amount/currency" };
   }
   const terminal = [100,4,5].includes(code);
   const { data:result, error } = await supabase.rpc("process_mgm_withdrawal_event", {
     p_order_id:expectedOrderId,
     p_settlement_id:data.settlement_id || data.settlementId || null,
-    p_amount:Number(w.amount),
+    p_amount:payoutAmount,
     p_currency:"NGN",
     p_status_code:code,
     p_payload:data,
@@ -355,7 +364,7 @@ module.exports = async function(req, res) {
       });
       if(error) return res.status(500).json({ ok:false, error:error.message });
       if(!result?.ok) return res.status(409).json({ ok:false, error:result?.error || "Unable to approve withdrawal" });
-      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Approved", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} to ${w.bank_name} (${w.account_number}) has been approved for manual processing.` });
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Approved", content:`Your withdrawal request of ₦${Number(w.amount).toLocaleString()} was approved. Fee: ₦${Number(w.fee_amount||0).toLocaleString()}; net payout: ₦${withdrawalNetAmount(w).toLocaleString()} to ${w.bank_name} (${w.account_number}).` });
       return res.json({ ok:true, action:"approve", data:result });
     }
 
@@ -374,7 +383,7 @@ module.exports = async function(req, res) {
     try {
       relayReply = await callMgmRelay("create_payout", {
         order_id:oid,
-        amount:formatAmount(w.amount),
+        amount:formatAmount(withdrawalNetAmount(w)),
         notification_url:callbackUrl("payout"),
         payee:{ name:w.account_name, account:w.account_number, account_type:"BANK", bank_code:w.bank_code },
       });
@@ -395,11 +404,11 @@ module.exports = async function(req, res) {
       if(!applied.ok) console.warn("[mgm] create response not applied; query/callback will reconcile:", applied.error);
     }
     if(applied?.terminal && applied.status === "approved") {
-      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Completed", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} was confirmed successful by the payout provider.` });
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Completed", content:`Your withdrawal request of ₦${Number(w.amount).toLocaleString()} was completed. Fee: ₦${Number(w.fee_amount||0).toLocaleString()}; payout received: ₦${withdrawalNetAmount(w).toLocaleString()}.` });
     } else if(applied?.terminal && applied.status === "rejected") {
       await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Returned", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} failed or was returned. The funds have been refunded to your wallet.` });
     } else {
-      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Sent for Processing", content:`Your admin-approved withdrawal of ₦${Number(w.amount).toLocaleString()} has been submitted to the payout provider. The final status will update here.` });
+      await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Sent for Processing", content:`Your admin-approved withdrawal request of ₦${Number(w.amount).toLocaleString()} was submitted. Fee: ₦${Number(w.fee_amount||0).toLocaleString()}; net payout: ₦${withdrawalNetAmount(w).toLocaleString()}. The final status will update here.` });
     }
     return res.json({ ok:true, action:"submitted", status:"processing", order_id:oid });
   }
@@ -413,7 +422,7 @@ module.exports = async function(req, res) {
     if(w.status !== "processing") return res.status(409).json({ ok:false, error:`Withdrawal is ${w.status}, not processing` });
     const result = await reconcileMgmWithdrawal(w);
     if(!result.ok) return res.status(502).json({ ok:false, error:result.error || "Reconciliation failed", ambiguous:!!result.ambiguous });
-    if(result.terminal && result.status === "approved") await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Completed", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} was confirmed successful by the payout provider.` });
+    if(result.terminal && result.status === "approved") await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Completed", content:`Your withdrawal request of ₦${Number(w.amount).toLocaleString()} was completed. Fee: ₦${Number(w.fee_amount||0).toLocaleString()}; payout received: ₦${withdrawalNetAmount(w).toLocaleString()}.` });
     if(result.terminal && result.status === "rejected") await supabase.from("messages").insert({ user_id:w.user_id, sender_id:null, title:"Withdrawal Returned", content:`Your withdrawal of ₦${Number(w.amount).toLocaleString()} failed or was returned. The funds have been refunded to your wallet.` });
     return res.json({ ok:true, data:result });
   }

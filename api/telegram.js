@@ -80,7 +80,9 @@ async function notifyWithdrawal(withdrawal) {
     `💸 <b>New Withdrawal Request</b>\n\n` +
     `👤 User: ${withdrawal.user_name || "Unknown"}\n` +
     `📧 Email: ${withdrawal.user_email || "—"}\n` +
-    `💰 Amount: <b>₦${Number(withdrawal.amount).toLocaleString()}</b>\n` +
+    `💰 Requested: <b>₦${Number(withdrawal.amount).toLocaleString()}</b>\n` +
+    `💸 Fee (${Number(withdrawal.fee_rate||0)}%): ₦${Number(withdrawal.fee_amount||0).toLocaleString()}\n` +
+    `✅ Net payout: <b>₦${Number(withdrawal.net_amount ?? withdrawal.amount).toLocaleString()}</b>\n` +
     `🏦 Bank: ${withdrawal.bank_name}\n` +
     `🔢 Account: <code>${withdrawal.account_number}</code>\n` +
     (withdrawal.provider === "mgm" ? `⚠️ Gateway payout: approve only in the Vitel admin dashboard.\n` : "") +
@@ -180,7 +182,9 @@ module.exports = async function handler(req, res) {
         const t =
           `💸 <b>Pending Withdrawal</b>\n` +
           `👤 ${w.profiles?.full_name||"Unknown"} (${w.profiles?.email||""})\n` +
-          `💰 ₦${Number(w.amount).toLocaleString()}\n` +
+          `💰 Requested: ₦${Number(w.amount).toLocaleString()}\n` +
+          `💸 Fee (${Number(w.fee_rate||0)}%): ₦${Number(w.fee_amount||0).toLocaleString()}\n` +
+          `✅ Net payout: ₦${Number(w.net_amount ?? w.amount).toLocaleString()}\n` +
           `🏦 ${w.bank_name} · ${w.account_number}\n` +
           `👁 ${w.account_name}\n` +
           `🆔 <code>${w.id}</code>`;
@@ -318,14 +322,14 @@ module.exports = async function handler(req, res) {
         await supabase.from("messages").insert({
           user_id:wit.user_id, sender_id:null,
           title:"Withdrawal Rejected",
-          content:`Your withdrawal of ₦${Number(wit.amount).toLocaleString()} was rejected and the funds have been returned to your wallet.`,
+          content:`Your withdrawal request of ₦${Number(wit.amount).toLocaleString()} was rejected and the full amount has been returned to your wallet.`,
         });
       } else {
         await editMessage(chatId, msgId, cb.message.text + "\n\n✅ <b>APPROVED — Please process the bank transfer manually</b>");
         await supabase.from("messages").insert({
           user_id:wit.user_id, sender_id:null,
           title:"Withdrawal Approved ✅",
-          content:`Your withdrawal of ₦${Number(wit.amount).toLocaleString()} to ${wit.bank_name} (${wit.account_number}) has been approved and is being processed.`,
+          content:`Your withdrawal request of ₦${Number(wit.amount).toLocaleString()} was approved. Fee: ₦${Number(wit.fee_amount||0).toLocaleString()}; net payout: ₦${Number(wit.net_amount ?? wit.amount).toLocaleString()} to ${wit.bank_name} (${wit.account_number}).`,
         });
       }
     }

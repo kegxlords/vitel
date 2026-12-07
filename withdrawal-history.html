@@ -44,11 +44,15 @@
     if(!ws.length){ el.innerHTML='<div class="empty"><div class="empty-icon">📤</div><p>No withdrawals yet.</p></div>'; return; }
     el.innerHTML=ws.map(function(w){
       var sc="s-"+(w.status||"pending");
+      var feeRate=Number(w.fee_rate)||0, fee=Number(w.fee_amount)||0;
+      var net=w.net_amount===null||w.net_amount===undefined?Number(w.amount)||0:Number(w.net_amount);
+      var money=function(value){return Number(value||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});};
       return '<div class="list-item">'+
         '<div class="li-left">'+
           '<div class="li-title">'+w.bank_name+' <span class="dep-status '+sc+'">'+w.status+'</span></div>'+
           '<div class="li-sub">'+w.account_number+' · '+w.account_name+'</div>'+
           '<div class="li-sub">'+new Date(w.created_at).toLocaleString()+'</div>'+
+          '<div class="li-sub">Fee ('+feeRate+'%): ₦'+money(fee)+' · Net payout: ₦'+money(net)+'</div>'+
         '</div>'+
         '<div class="li-right"><div class="li-amount debit">-'+window.VitelAuth.money(w.amount)+'</div></div>'+
       '</div>';

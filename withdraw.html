@@ -45,7 +45,8 @@
     <!-- Amount -->
     <div class="field">
       <label class="field-label">Amount (₦)</label>
-      <input class="field-input" type="number" id="amount" placeholder="Enter amount to withdraw" min="300"/>
+      <input class="field-input" type="number" id="amount" placeholder="Enter amount to withdraw" min="300" step="0.01"/>
+      <div id="feePreview" style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5">Withdrawals require at least one purchased package.</div>
     </div>
 
     <!-- Saved bank cards -->
@@ -100,7 +101,22 @@
 <script>
 (function(){
   var uid="", balance=0, selectedCard=null, showManual=false, withdrawalMethod="manual";
-  var minW=300, maxW=0; // maxW=0 means no maximum enforced
+  var minW=300, maxW=0, feeRate=0; // maxW=0 means no maximum enforced
+  function money(value){return "₦"+Number(value||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function updateFeePreview(){
+    var amount=Number(document.getElementById("amount").value)||0;
+    var el=document.getElementById("feePreview");
+    if(!amount){el.textContent="At least one package purchase is required. "+(feeRate>0?feeRate+"% is deducted from the payout.":"A withdrawal fee is not active yet.");return;}
+    var fee=Math.round(amount*feeRate)/100;
+    el.textContent="At least one package purchase is required. Fee ("+feeRate+"%): "+money(fee)+" · Estimated payout: "+money(amount-fee)+".";
+  }
+  function updateMethodNote(){
+    var approval=withdrawalMethod==="mgm"
+      ? "An admin must approve the request before it is sent to MGM Pay."
+      : "An admin reviews the request before manual processing.";
+    var feeText=feeRate>0?" A "+feeRate+"% fee is deducted from the payout.":"";
+    document.getElementById("withdrawMethodNote").textContent="You must have purchased at least one package to withdraw. Your full requested amount is reserved when you submit."+feeText+" "+approval;
+  }
   function bankCodeFor(name){
     var n=String(name||"").toLowerCase().replace(/[^a-z0-9]/g,"");
     var aliases={opay:"20009",paycom:"20009",accessbank:"20013",ecobank:"20026",ecobanknigeria:"20026",fidelitybank:"20036",firstbank:"20039",firstbankofnigeria:"20039",fcmb:"20040",firstcitymonumentbank:"20040",gtbank:"20045",guarantytrustbank:"20045",heritagebank:"20047",jaizbank:"20051",keystonebank:"20053",kuda:"20055",kudabank:"20055",onefinance:"20063",palmpay:"20065",polarisbank:"20068",providusbank:"20069",stanbic:"20073",stanbicibtc:"20073",standardchartered:"20074",sterlingbank:"20075",tajbank:"20076",titanbank:"20079",unionbank:"20080",unionbankofnigeria:"20080",uba:"20081",unitedbankforafrica:"20081",unitybank:"20082",vfd:"20083",vfdmicrofinancebank:"20083",zenithbank:"20086",moniepoint:"20087",moniepointmicrofinancebank:"20087"};
@@ -127,9 +143,7 @@
       var methodData=await methodRes.json();
       withdrawalMethod=methodData.method||"manual";
       document.getElementById("mgmBankField").style.display=withdrawalMethod==="mgm"?"block":"none";
-      document.getElementById("withdrawMethodNote").textContent=withdrawalMethod==="mgm"
-        ? "Your balance is reserved when you submit. An admin must approve the request before it is sent to MGM Pay."
-        : "Your balance is reserved when you submit. An admin reviews the request before manual processing.";
+      updateMethodNote();
     }catch(e){ console.warn("withdrawal method check failed",e); }
 
     // Check global withdrawal lock first
@@ -149,10 +163,14 @@
       var limData = await limRes.json();
       minW = limData.min||300;
       maxW = limData.max||0;
+      feeRate = Number(limData.fee_rate)||0;
+      updateMethodNote();
       document.getElementById("limitsNote").textContent =
         maxW > 0
           ? "Min: ₦"+minW.toLocaleString()+" · Max: ₦"+maxW.toLocaleString()
           : "Minimum withdrawal: ₦"+minW.toLocaleString();
+      document.getElementById("amount").addEventListener("input",updateFeePreview);
+      updateFeePreview();
     }catch(e){ console.warn("limits check failed",e); }
 
     var {data:w}=await window.sb.from("wallets").select("balance").eq("user_id",uid).single();
@@ -224,7 +242,7 @@
     var r=await fetch("/api/withdraw",{method:"POST",headers:await authHeaders({"Content-Type":"application/json"}),body:JSON.stringify({user_id:uid,amount:amt,bank_name:bank,bank_code:bankCode,account_number:num,account_name:name})});
     var d=await r.json();
     if(d.ok){
-      al.textContent=withdrawalMethod==="mgm"?"✅ Request submitted. The funds are reserved and the payout will be sent to MGM Pay only after admin approval.":"✅ Request submitted. Your funds are reserved pending admin review.";
+      al.textContent="✅ Request submitted. ₦"+Number(d.amount??amt).toLocaleString()+" reserved; fee "+money(d.fee_amount)+"; estimated payout "+money(d.net_amount??amt)+". "+(withdrawalMethod==="mgm"?"MGM Pay will be sent only after admin approval.":"Pending admin review.");
       al.className="alert alert-success show";
       btn.textContent="Submitted ✓";
       balance-=amt;
