@@ -17,7 +17,7 @@
  * POST ?action=toggle-product               → lock/unlock product
  * POST ?action=set-admin                    → make user admin
  * POST ?action=ban-user                     → ban/unban a user
- * POST ?action=impersonate-user             → generate a one-time user sign-in link
+ * POST ?action=impersonate-user             → generate a one-time user sign-in token
  */
 const { createClient } = require("@supabase/supabase-js");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -606,11 +606,11 @@ module.exports = async function(req, res) {
 
     const { data:linkData,error:linkError } = await supabase.auth.admin.generateLink({ type:"magiclink", email });
     if(linkError) return res.status(500).json({ ok:false, error:linkError.message });
-    const actionLink = linkData?.properties?.action_link;
-    if(!actionLink) return res.status(500).json({ ok:false, error:"Supabase did not return a sign-in link" });
+    const tokenHash = linkData?.properties?.hashed_token;
+    if(!tokenHash) return res.status(500).json({ ok:false, error:"Supabase did not return a sign-in token" });
 
-    console.info("[admin] one-time impersonation link generated", { actor_id:admin_id, target_user_id });
-    return res.json({ ok:true, action_link:actionLink });
+    console.info("[admin] one-time impersonation token generated", { actor_id:admin_id, target_user_id });
+    return res.json({ ok:true, token_hash:tokenHash });
   }
 
   if(action==="create-gift-code") {

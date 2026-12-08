@@ -457,23 +457,6 @@
   </div>
 </div>
 
-<!-- One-time sign-in link for opening a user session in a separate private window -->
-<div id="impersonationModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:400;align-items:center;justify-content:center;padding:16px">
-  <div style="background:#1E293B;border-radius:16px;padding:20px;width:100%;max-width:480px;border:1px solid #334155">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <div style="font-size:16px;font-weight:800;color:#fff">User sign-in link</div>
-      <button onclick="closeImpersonationModal()" style="background:rgba(255,255,255,.06);border:none;border-radius:50%;width:30px;height:30px;color:#94A3B8;font-size:16px;cursor:pointer">✕</button>
-    </div>
-    <div style="font-size:12px;color:#FCD34D;line-height:1.6;margin-bottom:12px">This one-time link grants access to the selected account. Copy it and open it only in a private/incognito window; opening it in this browser profile may replace your admin session. Treat the link as a password and do not share it.</div>
-    <textarea id="impersonationLink" class="a-input" rows="3" readonly style="resize:vertical;word-break:break-all;font-size:11px"></textarea>
-    <div style="display:flex;gap:8px;margin-top:12px">
-      <button onclick="copyImpersonationLink()" style="flex:1;padding:11px;border-radius:9px;border:none;background:linear-gradient(135deg,var(--purple),var(--sky));color:#fff;font-weight:700;font-size:13px;cursor:pointer">Copy link</button>
-      <button onclick="closeImpersonationModal()" style="padding:11px 16px;border-radius:9px;border:1px solid #334155;background:transparent;color:#94A3B8;font-weight:600;font-size:13px;cursor:pointer">Close</button>
-    </div>
-    <div id="impersonationAlert" style="font-size:11px;color:#34D399;margin-top:8px;min-height:16px"></div>
-  </div>
-</div>
-
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
@@ -848,24 +831,15 @@
   window.impersonateUser=async function(userId,userName,btn){
     var user=allUsers.find(function(u){return u.id===userId;});
     if(!user||user.is_admin||userId===adminId) return;
-    if(!confirm("Generate a one-time sign-in link for "+(userName||user.email)+"? Open it only in a private/incognito window so your admin session is not replaced.")) return;
-    btn.disabled=true;btn.textContent="Generating…";
+    btn.disabled=true;btn.textContent="Switching…";
     try{
       var r=await fetch("/api/admin?action=impersonate-user",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target_user_id:userId})});
       var d=await r.json();
-      if(!r.ok||!d.ok||!d.action_link) throw new Error(d.error||"Could not generate a sign-in link");
-      document.getElementById("impersonationLink").value=d.action_link;
-      document.getElementById("impersonationAlert").textContent="Single-use link generated. Expiry is controlled by your Supabase Auth settings.";
-      document.getElementById("impersonationModal").style.display="flex";
-    }catch(e){window.VitelAuth.toast("❌ "+(e.message||"Could not generate a sign-in link"));}
+      if(!r.ok||!d.ok||!d.token_hash) throw new Error(d.error||"Could not start the selected user session");
+      await window.VitelAuth.startImpersonation(d.token_hash,userName||user.email,userId);
+      location.replace("/dashboard.html");
+    }catch(e){window.VitelAuth.toast("❌ "+(e.message||"Could not switch accounts"));}
     finally{btn.disabled=false;btn.textContent="Impersonate";}
-  };
-
-  window.closeImpersonationModal=function(){document.getElementById("impersonationModal").style.display="none";document.getElementById("impersonationLink").value="";document.getElementById("impersonationAlert").textContent="";};
-  window.copyImpersonationLink=async function(){
-    var field=document.getElementById("impersonationLink");
-    try{await navigator.clipboard.writeText(field.value);document.getElementById("impersonationAlert").textContent="Copied. Paste into a private/incognito window.";}
-    catch(e){field.focus();field.select();document.execCommand("copy");document.getElementById("impersonationAlert").textContent="Link selected/copied. Paste into a private/incognito window.";}
   };
 
   window.filterUsers=function(q){
