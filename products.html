@@ -26,12 +26,30 @@
     .vip-lock p  { font-size:12px; color:var(--muted); }
 
     .product-card { margin:0 16px 14px; }
-    .product-header { padding:18px 16px; position:relative; }
+    .product-header {
+      min-height:148px; padding:24px 16px 18px; position:relative;
+      display:flex; align-items:flex-end; justify-content:space-between;
+      gap:8px; overflow:hidden;
+    }
+    .product-header-copy { flex:1 1 auto; min-width:0; position:relative; z-index:1; }
+    .product-name { color:#fff; font-size:11px; opacity:.82; text-transform:uppercase; letter-spacing:.06em; }
+    .product-price { color:#fff; font-size:clamp(23px,7vw,28px); font-weight:800; line-height:1.12; margin-top:4px; overflow-wrap:anywhere; }
+    .product-art {
+      width:84px; height:84px; flex:0 0 84px; object-fit:contain;
+      align-self:flex-end; margin:0 2px 0 0; position:relative; z-index:1;
+      filter:drop-shadow(0 7px 12px rgba(4,8,20,.34)); pointer-events:none;
+    }
+    .product-card.is-locked .product-art { opacity:.55; filter:grayscale(.2) drop-shadow(0 7px 12px rgba(4,8,20,.34)); }
     .product-type-badge {
-      position:absolute; top:12px; right:12px;
+      position:absolute; top:12px; right:12px; z-index:2;
       padding:3px 10px; border-radius:20px;
       font-size:10px; font-weight:800;
       background:rgba(255,255,255,.2); color:#fff;
+    }
+    @media (max-width:380px) {
+      .product-header { min-height:136px; padding:22px 14px 16px; }
+      .product-art { width:72px; height:72px; flex-basis:72px; }
+      .product-price { font-size:clamp(22px,6.8vw,26px); }
     }
     .product-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--border); }
     .pstat { background:var(--card); padding:12px; text-align:center; }
@@ -123,6 +141,14 @@
     await loadProducts(tab);
   };
 
+  function productArtPath(product, type, vipLevel){
+    if(type==="vip") return "assets/images/products/vip-"+vipLevel+".webp";
+    var match=String(product.name||"").match(/(\d+)\s*$/);
+    var packageNo=match?parseInt(match[1],10):1;
+    if(packageNo<1 || packageNo>4) packageNo=1;
+    return "assets/images/products/newbie-"+(packageNo<10?"0":"")+packageNo+".webp";
+  }
+
   async function loadProducts(tab){
     var el = document.getElementById("productsList");
     el.innerHTML = '<div class="loader-wrap"><div class="loader"></div></div>';
@@ -146,11 +172,14 @@
         ? 'background:linear-gradient(135deg,#94A3B8,#CBD5E1)'
         : 'background:linear-gradient(135deg,var(--purple),var(--sky))';
 
-      return '<div class="product-card card">'+
+      return '<div class="product-card card'+(locked?' is-locked':'')+'">'+
         '<div class="product-header" style="'+hdr+'">'+
           '<div class="product-type-badge">'+(type==="vip"?"VIP "+vipLevel:"Newbie")+'</div>'+
-          '<div style="color:#fff;font-size:11px;opacity:.8;text-transform:uppercase;letter-spacing:.06em">'+p.name+'</div>'+
-          '<div style="color:#fff;font-size:28px;font-weight:800;margin-top:4px">'+window.VitelAuth.money(p.price)+'</div>'+
+          '<div class="product-header-copy">'+
+            '<div class="product-name">'+p.name+'</div>'+
+            '<div class="product-price">'+window.VitelAuth.money(p.price)+'</div>'+
+          '</div>'+
+          '<img class="product-art" src="'+productArtPath(p,type,vipLevel)+'" alt="" aria-hidden="true" width="128" height="128" loading="lazy" decoding="async">'+
         '</div>'+
         '<div class="product-stats">'+
           '<div class="pstat"><div class="pstat-val">'+window.VitelAuth.money(p.daily_income)+'</div><div class="pstat-lbl">Daily</div></div>'+
