@@ -100,7 +100,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--purple) !importa
 input[type="checkbox"], input[type="radio"] { accent-color: var(--purple); }
 
 /* Consistent, high-contrast brand panels and primary actions */
-.page-header, .product-header, .auth-hero, .hero, .gift-hero,
+.page-header, .auth-hero, .hero, .gift-hero,
 .salary-hero, .checkin-card, .wallet-card, .collect-hero,
 .profile-hero, .ref-hero, .bal-card, .dc-header,
 .btn-primary, .btn-purple, .btn-sky, .send-btn,
@@ -174,8 +174,8 @@ body > div[style*="background: #F1F5F9"] { background: var(--bg) !important; }
 #msgModal, #modal, #modalOverlay, #productModal, #welcomeOverlay { background-color: rgba(2, 6, 23, .78) !important; }
 
 /* Inactive/locked product cards retain a deliberate muted, dark treatment */
-.product-header[style*="#94A3B8"] {
-  background: linear-gradient(135deg, #334155, #475569) !important;
+.product-header.is-locked {
+  background: #5b616c !important;
 }
 
 /* Keep the admin console on the same dark canvas without flattening its semantic accents */

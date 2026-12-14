@@ -29,8 +29,15 @@
     .product-header {
       min-height:148px; padding:24px 16px 18px; position:relative;
       display:flex; align-items:flex-end; justify-content:space-between;
-      gap:8px; overflow:hidden;
+      gap:8px; overflow:hidden; background-color:#121417;
     }
+    .product-header::before {
+      content:""; position:absolute; inset:0; z-index:0;
+      background:url("assets/images/vitel-wireless-logo.png") center / auto 96% no-repeat;
+      filter:brightness(0) invert(1); opacity:.18; pointer-events:none;
+    }
+    .product-header.is-locked { background-color:#5b616c; }
+    .product-header.is-locked::before { opacity:.12; }
     .product-header-copy { flex:1 1 auto; min-width:0; position:relative; z-index:1; }
     .product-name { color:#fff; font-size:11px; opacity:.82; text-transform:uppercase; letter-spacing:.06em; }
     .product-price { color:#fff; font-size:clamp(23px,7vw,28px); font-weight:800; line-height:1.12; margin-top:4px; overflow-wrap:anywhere; }
@@ -168,12 +175,10 @@
     el.innerHTML = prods.map(function(p){
       var locked = p.status==="locked";
       var bought = userProducts.includes(p.id);
-      var hdr = locked
-        ? 'background:linear-gradient(135deg,#94A3B8,#CBD5E1)'
-        : 'background:linear-gradient(135deg,var(--purple),var(--sky))';
+      var headerVariant = locked ? " is-locked" : "";
 
       return '<div class="product-card card'+(locked?' is-locked':'')+'">'+
-        '<div class="product-header" style="'+hdr+'">'+
+        '<div class="product-header'+headerVariant+'">'+
           '<div class="product-type-badge">'+(type==="vip"?"VIP "+vipLevel:"Newbie")+'</div>'+
           '<div class="product-header-copy">'+
             '<div class="product-name">'+p.name+'</div>'+
