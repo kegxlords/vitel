@@ -64,13 +64,6 @@
     <button class="tab" data-tab="vip4"    onclick="switchTab(this,'vip4')">⚡ VIP 4</button>
   </div>
 
-  <!-- VIP requirements info -->
-  <div class="vip-lock" id="vipInfo" style="display:none">
-    <h3 id="vipInfoTitle">VIP 1 Required</h3>
-    <p id="vipInfoDesc">Refer 1 active user to unlock VIP 1 products.</p>
-    <a href="team.html" style="color:var(--purple);font-weight:700;font-size:13px;display:inline-block;margin-top:6px">View my team →</a>
-  </div>
-
   <div id="productsList">
     <div class="loader-wrap"><div class="loader"></div></div>
   </div>
@@ -104,7 +97,7 @@
 <script>
 (function(){
   "use strict";
-  var userId="", userVip=0, walletBal=0, userProducts=[], activeTab="newbie", pendingProductId="";
+  var userId="", walletBal=0, userProducts=[], activeTab="newbie", pendingProductId="";
 
   function waitSb(cb){if(window.sb&&window.VitelAuth){cb();return;}var t=setInterval(function(){if(window.sb&&window.VitelAuth){clearInterval(t);cb();}},50);}
 
@@ -113,18 +106,6 @@
     userId=s.user.id;
 
     await window.VitelAuth.loadProfile(userId);
-
-    // VIP access is unlocked by the requested number of direct referrals who
-    // have purchased a product (the app's existing definition of "active").
-    try {
-      var teamRes=await fetch("/api/team?user_id="+encodeURIComponent(userId),{headers:{"Authorization":"Bearer "+s.access_token}});
-      var teamData=await teamRes.json();
-      if(teamData.ok){
-        var activeRefs=Number(teamData.active_count)||0;
-        var vipReqs={1:1,2:2,3:2,4:3};
-        [4,3,2,1].some(function(level){if(activeRefs>=vipReqs[level]){userVip=level;return true;}return false;});
-      }
-    } catch(e) { console.warn("VIP referral check failed:",e); }
 
     var {data:w} = await window.sb.from("wallets").select("balance").eq("user_id",userId).single();
     walletBal = w?.balance||0;
@@ -144,20 +125,10 @@
 
   async function loadProducts(tab){
     var el = document.getElementById("productsList");
-    var vi = document.getElementById("vipInfo");
     el.innerHTML = '<div class="loader-wrap"><div class="loader"></div></div>';
-    vi.style.display="none";
 
     var type="newbie", vipLevel=0;
     if(tab!=="newbie"){ type="vip"; vipLevel=parseInt(tab.replace("vip","")); }
-
-    // VIP lock check
-    if(type==="vip" && userVip < vipLevel){
-      var reqs={1:1,2:2,3:2,4:3};
-      document.getElementById("vipInfoTitle").textContent = "VIP "+vipLevel+" Required";
-      document.getElementById("vipInfoDesc").textContent = "Refer "+reqs[vipLevel]+" active users to unlock VIP "+vipLevel+" products. You're currently VIP "+userVip+".";
-      vi.style.display="block";
-    }
 
     var query = window.sb.from("products").select("*").eq("type",type).in("status",["active","locked"]).order("sort_order");
     if(type==="vip") query = query.eq("vip_level",vipLevel);
@@ -169,7 +140,7 @@
     }
 
     el.innerHTML = prods.map(function(p){
-      var locked = p.status==="locked" || (type==="vip" && userVip<vipLevel);
+      var locked = p.status==="locked";
       var bought = userProducts.includes(p.id);
       var hdr = locked
         ? 'background:linear-gradient(135deg,#94A3B8,#CBD5E1)'
@@ -190,7 +161,7 @@
           (bought
             ? '<div class="bought-chip">✅ Already Purchased</div>'
             : locked
-              ? '<div class="bought-chip">🔒 '+(p.status==="locked"?"Locked by Admin":"VIP "+vipLevel+" Required")+'</div>'
+              ? '<div class="bought-chip">🔒 Locked by Admin</div>'
               : '<button class="btn btn-primary" onclick="openModal(\''+p.id+'\',\''+p.name+'\','+p.price+')">Buy Now</button>'
           )+
         '</div>'+
