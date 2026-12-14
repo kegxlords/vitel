@@ -215,7 +215,7 @@ h3 { font-size: 15px; font-weight: 600; }
   box-shadow: var(--shadow); overflow: hidden; margin-bottom: 12px;
 }
 .product-header {
-  background: linear-gradient(135deg, var(--purple) 0%, var(--sky) 100%);
+  background-color: #121417;
   padding: 16px; color: #fff;
 }
 .product-name   { font-size: 16px; font-weight: 700; }
