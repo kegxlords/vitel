@@ -126,12 +126,9 @@ function getReferralGuideText() {
 
 function getVipGuideText() {
   return "📋 <b>VIP Levels on Vitel</b>\n\n" +
-    "Growing your team unlocks exclusive VIP plans with higher daily returns:\n\n" +
-    "🥉 VIP 1 → 1 active referral\n" +
-    "🥈 VIP 2 → 2 active referrals\n" +
-    "🔷 VIP 3 → 2 active referrals\n" +
-    "💎 VIP 4 → 3 active referrals\n\n" +
-    "An \"active\" referral is someone who has purchased at least one product. Check your progress anytime on the <b>Team</b> page!";
+    "VIP packages are available to every user; referrals are not required to access or purchase them.\n\n" +
+    "Browse VIP 1–4 on the <b>Products</b> page and compare each package's price, daily income, and duration.\n\n" +
+    "Purchases require enough wallet balance. Products locked by an administrator cannot be purchased.";
 }
 
 const WELCOME_TEXT =
