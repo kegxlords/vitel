@@ -286,7 +286,7 @@
 
     // Active products
     var {data:prods} = await window.sb.from("user_products")
-      .select("*, products(name,type)")
+      .select("*, products(name,type,description)")
       .eq("user_id",uid).eq("status","active").limit(3);
 
     var ap = document.getElementById("activeProducts");
@@ -294,7 +294,7 @@
       ap.innerHTML = '<div class="empty"><div class="empty-icon">📦</div><p>No active products yet.<br><a href="products.html" style="color:var(--purple);font-weight:700">Browse products →</a></p></div>';
     } else {
       // Exclusive (Santa) packages pay once at maturity — exclude from daily total.
-      var dailyProds = prods.filter(function(p){ return !(p.products && p.products.type==="exclusive"); });
+      var dailyProds = prods.filter(function(p){ return !(p.products && (/Santa Sleigh|New Year Star/.test((p.products&&p.products.name)||""))); });
       var totalDaily = dailyProds.reduce(function(s,p){return s+Number(p.daily_income||0);},0);
       if (dailyProds.length){
         document.getElementById("incomeStrip").style.display="flex";
@@ -302,7 +302,7 @@
       }
 
       ap.innerHTML = prods.map(function(p){
-        if (p.products && p.products.type==="exclusive"){
+        if (p.products && (/Santa Sleigh|New Year Star/.test((p.products&&p.products.name)||""))){
           var a=new Date(String(p.created_at).slice(0,10)+"T00:00:00Z").getTime();
           var n=new Date(); var b=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate());
           var el=Math.max(0,Math.floor((b-a)/86400000));

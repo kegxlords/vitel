@@ -193,7 +193,7 @@
   var mySanta = []; // user_products rows for exclusive packages
 
   /* Fallback catalogue — used until the exclusive products are loaded.
-     The live products are fetched from the database (type = "exclusive"). */
+     The live products are fetched from the database (Santa exclusive packages). */
   var FALLBACK = [
     { key:"sleigh", emoji:"🛷", badge:"🎅 SANTA SPECIAL", name:"Santa Sleigh Package", price:10000, earn:8000, days:3, head:"sleigh", featured:false,
       tagline:"₦10,000 today → ₦8,000 income at maturity" },
@@ -299,7 +299,7 @@
     } catch(e){ /* fall back to direct query below */ }
 
     if (!Object.keys(liveByKey).length){
-      var {data:prods} = await window.sb.from("products").select("*").eq("type","exclusive").in("status",["active","locked"]).order("sort_order");
+      var {data:prods} = await window.sb.from("products").select("*").in("name",["Santa Sleigh Package","New Year Star Package"]).in("status",["active","locked"]).order("sort_order");
       (prods||[]).forEach(function(p){
         var key = /25000/.test(String(p.price)) ? "star" : "sleigh";
         liveByKey[key] = p;
@@ -310,7 +310,7 @@
       .select("*,products(name,type,total_return)")
       .eq("user_id", userId).order("created_at", { ascending:false });
     mySanta = (ups||[]).filter(function(p){
-      var isEx = (p.products && p.products.type === "exclusive") || /Santa|New Year Star/i.test(p.products ? p.products.name : "");
+      var isEx = /Santa Sleigh|New Year Star/i.test(p.products ? p.products.name : "") || ((p.products && p.products.description) || "").includes("[EXCLUSIVE_SANTA]");
       if (!isEx) return false;
       var db = Object.keys(liveByKey).map(function(k){ return liveByKey[k]; })
         .filter(function(x){ return x.id === p.product_id; })[0];

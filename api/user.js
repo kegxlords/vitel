@@ -13,12 +13,12 @@ const { createClient } = require("@supabase/supabase-js");
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 
 
-/* ── Santa & New Year Exclusive packages (type="exclusive", daily_income=0) ──
+/* ── Santa & New Year Exclusive packages (daily_income=0, [EXCLUSIVE_SANTA] marker) ──
    ₦10,000 → earn ₦8,000 after 3 days | ₦25,000 → earn ₦10,000 after 4 days.
    Income drops ONCE at maturity via action=santa-claim; daily collect excludes them. */
 const SANTA_PACKAGES = [
-  { _key:"sleigh", name:"Santa Sleigh Package", description:"🎅 Santa & New Year Exclusive — ₦10,000 package. Earn ₦8,000 once at maturity after 3 days (not daily).", type:"exclusive", vip_level:0, price:10000, daily_income:0, duration_days:3, total_return:8000, sort_order:101, status:"active" },
-  { _key:"star", name:"New Year Star Package", description:"🎆 Santa & New Year Exclusive — ₦25,000 package. Earn ₦10,000 once at maturity after 4 days (not daily).", type:"exclusive", vip_level:0, price:25000, daily_income:0, duration_days:4, total_return:10000, sort_order:102, status:"active" },
+  { _key:"sleigh", name:"Santa Sleigh Package", description:"🎅 Santa & New Year Exclusive — ₦10,000 package. Earn ₦8,000 once at maturity after 3 days (not daily). [EXCLUSIVE_SANTA]", type:"newbie", vip_level:0, price:10000, daily_income:0, duration_days:3, total_return:8000, sort_order:101, status:"active" },
+  { _key:"star", name:"New Year Star Package", description:"🎆 Santa & New Year Exclusive — ₦25,000 package. Earn ₦10,000 once at maturity after 4 days (not daily). [EXCLUSIVE_SANTA]", type:"newbie", vip_level:0, price:25000, daily_income:0, duration_days:4, total_return:10000, sort_order:102, status:"active" },
 ];
 function santaWithKey(row){
   if(!row) return row;
@@ -26,16 +26,16 @@ function santaWithKey(row){
   return { ...row, _key: m ? m._key : null };
 }
 async function ensureSantaPackages(){
-  const { data: existing } = await supabase.from("products").select("*").eq("type","exclusive").order("sort_order");
+  const { data: existing } = await supabase.from("products").select("*").in("name",["Santa Sleigh Package","New Year Star Package"]).order("sort_order");
   const rows = existing || [];
   const result = [];
   for(const pkg of SANTA_PACKAGES){
     const found = rows.find(r=>r.name===pkg.name) || rows.find(r=>Number(r.price)===pkg.price);
     if(found){
-      const needsFix = Number(found.total_return)!==pkg.total_return || Number(found.duration_days)!==pkg.duration_days || Number(found.daily_income)!==0;
+      const needsFix = Number(found.total_return)!==pkg.total_return || Number(found.duration_days)!==pkg.duration_days || Number(found.daily_income)!==0 || found.type!==pkg.type;
       if(needsFix){
         const { data: updated, error } = await supabase.from("products")
-          .update({ total_return:pkg.total_return, duration_days:pkg.duration_days, daily_income:0, description:pkg.description, updated_at:new Date().toISOString() })
+          .update({ type:pkg.type, total_return:pkg.total_return, duration_days:pkg.duration_days, daily_income:0, description:pkg.description, updated_at:new Date().toISOString() })
           .eq("id",found.id).select("*").single();
         if(!error && updated){ result.push(santaWithKey(updated)); continue; }
       }
@@ -116,10 +116,14 @@ module.exports = async function(req, res) {
     const today = new Date().toISOString().slice(0,10);
     // Get active products not yet claimed today
     // Exclusive (Santa) packages pay once at maturity via action=santa-claim — never daily here.
-    const { data:prods } = await supabase.from("user_products")
-      .select("*,products!inner(type)").eq("user_id",user_id).eq("status","active")
-      .neq("products.type","exclusive")
-      .or(`last_claim_date.is.null,last_claim_date.lt.${today}`);
+    const { data:allProds } = await supabase.from("user_products")
+      .select("*,products(name,description)").eq("user_id",user_id).eq("status","active")
+    const prods = (allProds||[]).filter(p=>{
+      if(p.last_claim_date && p.last_claim_date>=today) return false;
+      const nm = (p.products&&p.products.name)||""; const ds = (p.products&&p.products.description)||"";
+      return nm!=="Santa Sleigh Package" && nm!=="New Year Star Package" && !ds.includes("[EXCLUSIVE_SANTA]");
+    });
+
 
     if(!prods||!prods.length) return res.json({ ok:false, error:"Nothing to collect today" });
 
@@ -153,8 +157,9 @@ module.exports = async function(req, res) {
     try {
       await ensureSantaPackages();
       const { data: rows } = await supabase.from("user_products")
-        .select("*,products!inner(name,type)")
-        .eq("user_id",user_id).eq("status","active").eq("products.type","exclusive");
+        .select("*,products!inner(name,description)")
+        .eq("user_id",user_id).eq("status","active")
+        .in("products.name",["Santa Sleigh Package","New Year Star Package"]);
       const mature = (rows||[]).filter(r=>santaDaysSince(r.created_at) >= Number(r.duration_days));
       if(!mature.length) return res.json({ ok:false, error:"No matured Santa package to claim yet" });
       let total = 0; const claimed = [];

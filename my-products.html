@@ -73,7 +73,7 @@
     var date=new Date(product.created_at);
     return Number.isNaN(date.getTime())?"Date unavailable":date.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
   }
-  function isExclusive(p){ return p.products && p.products.type==="exclusive"; }
+  function isExclusive(p){ return !!p.products && (/Santa Sleigh|New Year Star/i.test(p.products.name||"") || ((p.products.description||"").includes("[EXCLUSIVE_SANTA]"))); }
   function elapsedDays(p){
     var a=new Date(String(p.created_at).slice(0,10)+"T00:00:00Z").getTime();
     var n=new Date(); var b=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate());
