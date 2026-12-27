@@ -293,7 +293,7 @@
 
     // Make sure the exclusive products exist (server-side, service role), then load them.
     try {
-      var r = await fetch("/api/santa?action=packages");
+      var r = await fetch("/api/user?action=santa-packages");
       var d = await r.json();
       if (d && d.ok && d.packages){ d.packages.forEach(function(p){ liveByKey[p._key] = p; }); }
     } catch(e){ /* fall back to direct query below */ }
@@ -379,7 +379,7 @@
   window.claimMaturity = async function(){
     window.VitelAuth.toast("🎁 Claiming your maturity payout…");
     try {
-      var r = await fetch("/api/user?action=collect-income", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ user_id:userId }) });
+      var r = await fetch("/api/user?action=santa-claim", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ user_id:userId }) });
       var d = await r.json();
       if (d.ok){
         window.VitelAuth.toast("🎉 Maturity payout received: " + window.VitelAuth.money(d.amount) + "!");

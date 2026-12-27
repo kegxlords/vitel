@@ -196,7 +196,7 @@
   window.claimSanta=async function(){
     window.VitelAuth.toast("🎁 Claiming maturity payout…");
     try{
-      var r=await fetch("/api/santa?action=claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:uid})});
+      var r=await fetch("/api/user?action=santa-claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:uid})});
       var d=await r.json();
       if(d.ok){ window.VitelAuth.toast("🎉 Received "+window.VitelAuth.money(d.amount)+"!"); await load(); }
       else window.VitelAuth.toast(d.error||"Nothing to claim yet");
