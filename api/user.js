@@ -64,8 +64,10 @@ module.exports = async function(req, res) {
   if(action==="collect-income") {
     const today = new Date().toISOString().slice(0,10);
     // Get active products not yet claimed today
+    // Exclusive (Santa) packages pay once at maturity via /api/santa — never daily here.
     const { data:prods } = await supabase.from("user_products")
-      .select("*").eq("user_id",user_id).eq("status","active")
+      .select("*,products!inner(type)").eq("user_id",user_id).eq("status","active")
+      .neq("products.type","exclusive")
       .or(`last_claim_date.is.null,last_claim_date.lt.${today}`);
 
     if(!prods||!prods.length) return res.json({ ok:false, error:"Nothing to collect today" });

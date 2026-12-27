@@ -248,6 +248,7 @@
   <button class="nav-item" onclick="location.href='products.html'">
     <span class="nav-icon">📦</span>Products
   </button>
+  <button class="nav-center" type="button" onclick="location.href='santa.html'" aria-label="Santa and New Year exclusive packages"><span class="nav-center-fab" aria-hidden="true">🎅</span><span style="margin-top:30px">Santa</span></button>
   <button class="nav-item" onclick="location.href='team.html'">
     <span class="nav-icon">👥</span>Team
   </button>
@@ -285,18 +286,36 @@
 
     // Active products
     var {data:prods} = await window.sb.from("user_products")
-      .select("*, products(name)")
+      .select("*, products(name,type)")
       .eq("user_id",uid).eq("status","active").limit(3);
 
     var ap = document.getElementById("activeProducts");
     if(!prods||!prods.length){
       ap.innerHTML = '<div class="empty"><div class="empty-icon">📦</div><p>No active products yet.<br><a href="products.html" style="color:var(--purple);font-weight:700">Browse products →</a></p></div>';
     } else {
-      var totalDaily = prods.reduce(function(s,p){return s+Number(p.daily_income||0);},0);
-      document.getElementById("incomeStrip").style.display="flex";
-      document.getElementById("dailyIncome").textContent = window.VitelAuth.money(totalDaily);
+      // Exclusive (Santa) packages pay once at maturity — exclude from daily total.
+      var dailyProds = prods.filter(function(p){ return !(p.products && p.products.type==="exclusive"); });
+      var totalDaily = dailyProds.reduce(function(s,p){return s+Number(p.daily_income||0);},0);
+      if (dailyProds.length){
+        document.getElementById("incomeStrip").style.display="flex";
+        document.getElementById("dailyIncome").textContent = window.VitelAuth.money(totalDaily);
+      }
 
       ap.innerHTML = prods.map(function(p){
+        if (p.products && p.products.type==="exclusive"){
+          var a=new Date(String(p.created_at).slice(0,10)+"T00:00:00Z").getTime();
+          var n=new Date(); var b=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate());
+          var el=Math.max(0,Math.floor((b-a)/86400000));
+          var pctE=p.duration_days?Math.min(100,Math.round((el/p.duration_days)*100)):0;
+          return '<div class="mini-product" onclick="location.href=\'santa.html\'" style="cursor:pointer">'+
+            '<div class="mp-left">'+
+              '<div class="mp-name">🎅 '+p.products.name+'</div>'+
+              '<div class="mp-prog">'+el+'/'+p.duration_days+' days • at maturity</div>'+
+              '<div class="prog-bar"><div class="prog-fill" style="width:'+pctE+'%;background:linear-gradient(90deg,#DC2626,#F59E0B)"></div></div>'+
+            '</div>'+
+            '<div class="mp-right"><div class="mp-earn" style="color:#DC2626">+'+window.VitelAuth.money(p.total_return)+'</div><div style="font-size:10px;color:var(--muted)">once</div></div>'+
+          '</div>';
+        }
         var pct = p.duration_days ? Math.min(100,Math.round((p.days_collected/p.duration_days)*100)) : 0;
         return '<div class="mini-product">'+
           '<div class="mp-left">'+

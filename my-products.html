@@ -73,6 +73,12 @@
     var date=new Date(product.created_at);
     return Number.isNaN(date.getTime())?"Date unavailable":date.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
   }
+  function isExclusive(p){ return p.products && p.products.type==="exclusive"; }
+  function elapsedDays(p){
+    var a=new Date(String(p.created_at).slice(0,10)+"T00:00:00Z").getTime();
+    var n=new Date(); var b=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate());
+    return Math.max(0,Math.floor((b-a)/86400000));
+  }
   waitSb(async function(){
     var s=await window.VitelAuth.requireAuth(); if(!s)return;
     uid=s.user.id;
@@ -84,7 +90,8 @@
     var today=new Date().toISOString().slice(0,10);
     var active=(prods||[]).filter(function(p){return p.status==="active";});
     var done=(prods||[]).filter(function(p){return p.status==="completed";});
-    var collectible=active.filter(function(p){return !p.last_claim_date||p.last_claim_date<today;});
+    // Exclusive (Santa) packages are not daily-collectible; they mature once.
+    var collectible=active.filter(function(p){return !isExclusive(p) && (!p.last_claim_date||p.last_claim_date<today);});
     var totalToday=collectible.reduce(function(s,p){return s+Number(p.daily_income||0);},0);
 
     document.getElementById("todayIncome").textContent=window.VitelAuth.money(totalToday);
@@ -97,6 +104,33 @@
       el.innerHTML='<div class="empty"><div class="empty-icon">📦</div><p>No active products.<br><a href="products.html" style="color:var(--purple);font-weight:700">Browse products →</a></p></div>';
     } else {
       el.innerHTML=active.map(function(p){
+        if(isExclusive(p)){
+          var el2=elapsedDays(p);
+          var pct2=p.duration_days?Math.min(100,Math.round((el2/p.duration_days)*100)):0;
+          var mature2=el2>=p.duration_days;
+          return '<div class="up-card">'+
+            '<div class="up-header">'+
+              '<div>'+
+                '<div class="up-name">🎅 '+p.products?.name+'</div>'+
+                '<div style="font-size:11px;color:var(--muted);margin-top:2px">Started '+formatStartDate(p)+' • Paid once at maturity</div>'+
+              '</div>'+
+              '<span style="font-size:11px;font-weight:700;color:'+(mature2?"var(--success)":"var(--muted)")+'">'+
+                (mature2?"● Ready to claim":"● Maturing")+'</span>'+
+            '</div>'+
+            '<div class="up-body">'+
+              '<div class="up-stats">'+
+                '<div><div class="us-val">'+window.VitelAuth.money(p.total_return)+'</div><div class="us-lbl">At Maturity</div></div>'+
+                '<div><div class="us-val">'+el2+'/'+p.duration_days+'</div><div class="us-lbl">Days</div></div>'+
+                '<div><div class="us-val">'+window.VitelAuth.money(p.amount_paid)+'</div><div class="us-lbl">Invested</div></div>'+
+              '</div>'+
+              '<div class="prog-wrap">'+
+                '<div class="prog-bar"><div class="prog-fill" style="width:'+pct2+'%;background:linear-gradient(90deg,#DC2626,#F59E0B)"></div></div>'+
+                '<div class="prog-label"><span>Progress to maturity</span><span>'+pct2+'%</span></div>'+
+              '</div>'+
+              (mature2?'<button class="btn" style="width:100%;margin-top:12px;background:linear-gradient(135deg,#DC2626,#991B1B);color:#fff" onclick="claimSanta()">🎉 Claim '+window.VitelAuth.money(p.total_return)+' →</button>':'')+
+            '</div>'+
+          '</div>';
+        }
         var pct=p.duration_days?Math.min(100,Math.round((p.days_collected/p.duration_days)*100)):0;
         var canCollect=!p.last_claim_date||p.last_claim_date<today;
         return '<div class="up-card">'+
@@ -157,6 +191,16 @@
       window.VitelAuth.toast(d.error||"Nothing to collect");
       btn.disabled=false; btn.textContent="Collect All";
     }
+  };
+
+  window.claimSanta=async function(){
+    window.VitelAuth.toast("🎁 Claiming maturity payout…");
+    try{
+      var r=await fetch("/api/santa?action=claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({user_id:uid})});
+      var d=await r.json();
+      if(d.ok){ window.VitelAuth.toast("🎉 Received "+window.VitelAuth.money(d.amount)+"!"); await load(); }
+      else window.VitelAuth.toast(d.error||"Nothing to claim yet");
+    }catch(e){ window.VitelAuth.toast("Could not claim right now. Please try again."); }
   };
 })();
 </script>

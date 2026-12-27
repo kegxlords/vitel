@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Vitel — Santa &amp; New Year Exclusive</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="assets/css/styles.css"/>
+  <style>
+    .santa-hero {
+      position: relative; overflow: hidden; text-align: center; color: #fff;
+      padding: 34px 20px 30px;
+      background:
+        radial-gradient(420px 220px at 85% -10%, rgba(250,204,21,.35), transparent 60%),
+        radial-gradient(360px 200px at 8% 110%, rgba(16,185,129,.4), transparent 60%),
+        linear-gradient(155deg, #7F1D1D 0%, #B91C1C 45%, #065F46 115%);
+    }
+    .santa-hero::after {
+      content:''; position:absolute; left:0; right:0; bottom:-22px; height:44px;
+      background: var(--bg); border-radius: 24px 24px 0 0;
+    }
+    .santa-santa { font-size: 64px; line-height: 1; position: relative; z-index: 2; filter: drop-shadow(0 10px 16px rgba(0,0,0,.35)); }
+    .santa-kicker {
+      position: relative; z-index: 2; display: inline-block; margin-top: 12px;
+      padding: 5px 14px; border-radius: 30px; font-size: 11px; font-weight: 800;
+      letter-spacing: .08em; text-transform: uppercase;
+      background: rgba(250,204,21,.22); border: 1px solid rgba(250,204,21,.55); color: #FDE68A;
+    }
+    .santa-title { position: relative; z-index: 2; font-size: 27px; font-weight: 800; margin-top: 12px; line-height: 1.15; }
+    .santa-sub { position: relative; z-index: 2; font-size: 13.5px; opacity: .92; margin-top: 8px; line-height: 1.55; max-width: 340px; margin-left: auto; margin-right: auto; }
+    .snowflake {
+      position: absolute; top: -12px; color: #fff; opacity: .85; pointer-events: none; z-index: 1;
+      animation-name: santaFall; animation-timing-function: linear; animation-iteration-count: infinite;
+    }
+    @keyframes santaFall { to { transform: translateY(340px) rotate(280deg); } }
+    @media (prefers-reduced-motion: reduce) { .snowflake { display: none; } }
+
+    .countdown { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 16px; position: relative; z-index: 3; }
+    .cd-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      box-shadow: var(--shadow); padding: 10px 4px; text-align: center;
+    }
+    .cd-val { font-size: 19px; font-weight: 800; color: #DC2626; line-height: 1; }
+    .cd-lbl { font-size: 9.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+    .cd-title { text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 16px 8px; }
+
+    .how-card { margin: 16px 16px 0; padding: 16px; }
+    .how-step { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; }
+    .how-step + .how-step { border-top: 1px solid var(--border); }
+    .how-ico {
+      width: 38px; height: 38px; border-radius: 12px; flex: 0 0 38px;
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+      background: #FEF2F2;
+    }
+    .how-txt strong { font-size: 13.5px; color: var(--text); display: block; }
+    .how-txt span { font-size: 12px; color: var(--muted); line-height: 1.45; display: block; margin-top: 2px; }
+
+    .pkg-card { margin: 16px 16px 0; overflow: hidden; position: relative; }
+    .pkg-card.featured { border: 2px solid #F59E0B; }
+    .pkg-head { padding: 20px 18px 16px; color: #fff; position: relative; overflow: hidden; }
+    .pkg-head.sleigh { background: linear-gradient(135deg, #B91C1C, #7F1D1D); }
+    .pkg-head.star { background: linear-gradient(135deg, #065F46, #064E3B); }
+    .pkg-badge {
+      position: absolute; top: 12px; right: 12px; padding: 4px 11px; border-radius: 20px;
+      font-size: 10px; font-weight: 800; background: #FACC15; color: #713F12;
+    }
+    .pkg-emoji { font-size: 40px; line-height: 1; }
+    .pkg-name { font-size: 12px; font-weight: 700; opacity: .85; text-transform: uppercase; letter-spacing: .06em; margin-top: 10px; }
+    .pkg-price { font-size: 30px; font-weight: 800; margin-top: 3px; }
+    .pkg-tagline { font-size: 12.5px; opacity: .9; margin-top: 4px; }
+    .pkg-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); }
+    .pkg-stat { background: var(--card); padding: 13px 6px; text-align: center; }
+    .pkg-stat-val { font-size: 15px; font-weight: 800; color: #B91C1C; }
+    .pkg-stat.green .pkg-stat-val { color: #059669; }
+    .pkg-stat-lbl { font-size: 9.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-top: 3px; line-height: 1.3; }
+    .pkg-body { padding: 14px 16px 16px; }
+    .pkg-note {
+      display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.5;
+      background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E;
+      border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;
+    }
+    .pkg-btn-santa {
+      width: 100%; padding: 14px; border-radius: 50px; border: none; cursor: pointer;
+      font-size: 15px; font-weight: 800; color: #fff;
+      background: linear-gradient(135deg, #DC2626, #991B1B);
+      box-shadow: 0 8px 18px rgba(220,38,38,.3); transition: transform .12s, opacity .15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pkg-btn-santa.green { background: linear-gradient(135deg, #059669, #065F46); box-shadow: 0 8px 18px rgba(5,150,105,.3); }
+    .pkg-btn-santa:active { transform: scale(.97); }
+    .pkg-btn-santa:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+    .owned-chip {
+      display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
+      padding: 12px; border-radius: 30px; background: var(--bg); font-size: 13.5px; font-weight: 700; color: var(--muted);
+    }
+    .owned-chip.ready { background: #D1FAE5; color: #065F46; cursor: pointer; border: none; width: 100%; font-family: inherit; }
+    .prog-bar { height: 6px; background: var(--bg); border-radius: 6px; overflow: hidden; margin-top: 10px; }
+    .prog-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #DC2626, #F59E0B); }
+    .prog-lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+    .balance-pill {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 16px 16px 0; padding: 13px 16px; border-radius: 14px;
+      background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow);
+      font-size: 13px; color: var(--muted);
+    }
+    .balance-pill strong { color: var(--text); font-size: 15px; }
+    .balance-pill a { color: #DC2626; font-weight: 800; font-size: 13px; }
+    .santa-note { margin: 18px 16px 4px; font-size: 12px; color: var(--muted); line-height: 1.6; text-align: center; }
+  </style>
+  <meta name="theme-color" content="#7F1D1D"/>
+  <meta name="color-scheme" content="dark"/>
+  <link rel="stylesheet" href="assets/css/dark-theme.css?v=20261205"/>
+</head>
+<body data-supabase-url="YOUR_SUPABASE_URL" data-supabase-anon="YOUR_SUPABASE_ANON_KEY">
+
+<div class="page-wrap">
+  <div class="santa-hero" id="santaHero">
+    <div class="santa-santa" aria-hidden="true">🎅</div>
+    <div><span class="santa-kicker">🎄 Limited Festive Offer 🎄</span></div>
+    <h1 class="santa-title">Santa &amp; New Year<br/>Exclusive Packages</h1>
+    <p class="santa-sub">Two special festive packages from Vitel. Your full income drops <strong>once, at maturity</strong> — no daily payouts on these packages.</p>
+  </div>
+
+  <div class="cd-title" id="cdTitle">🎆 Countdown to New Year 🎆</div>
+  <div class="countdown" id="countdown">
+    <div class="cd-box"><div class="cd-val" id="cdD">—</div><div class="cd-lbl">Days</div></div>
+    <div class="cd-box"><div class="cd-val" id="cdH">—</div><div class="cd-lbl">Hours</div></div>
+    <div class="cd-box"><div class="cd-val" id="cdM">—</div><div class="cd-lbl">Mins</div></div>
+    <div class="cd-box"><div class="cd-val" id="cdS">—</div><div class="cd-lbl">Secs</div></div>
+  </div>
+
+  <div class="balance-pill">
+    <span>Wallet Balance<br/><strong id="walletBalance">₦0.00</strong></span>
+    <a href="recharge.html">+ Deposit</a>
+  </div>
+
+  <div class="card how-card">
+    <div class="how-step">
+      <div class="how-ico">🛒</div>
+      <div class="how-txt"><strong>1. Buy with your wallet balance</strong><span>Each exclusive package can be purchased once per account.</span></div>
+    </div>
+    <div class="how-step">
+      <div class="how-ico">🎁</div>
+      <div class="how-txt"><strong>2. Wait for maturity — 3 or 4 days</strong><span>No daily income on exclusive packages. Your package simply grows toward its maturity date.</span></div>
+    </div>
+    <div class="how-step">
+      <div class="how-ico">💰</div>
+      <div class="how-txt"><strong>3. Full income drops once at maturity</strong><span>On maturity day, claim and your complete earnings land in your wallet in one payment.</span></div>
+    </div>
+  </div>
+
+  <div id="packagesWrap">
+    <div class="loader-wrap"><div class="loader"></div></div>
+  </div>
+
+  <div id="mySantaWrap"></div>
+
+  <p class="santa-note">🎅 Exclusive Santa &amp; New Year packages are separate from regular daily-income products.<br/>Income is paid <strong>once at maturity</strong> — please claim it on your maturity day from this page or My Products.</p>
+  <div style="height:20px"></div>
+</div>
+
+<!-- Confirm purchase modal -->
+<div id="modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;align-items:flex-end;justify-content:center">
+  <div style="background:var(--white);border-radius:24px 24px 0 0;padding:24px;width:100%;max-width:480px">
+    <h3 style="font-size:18px;font-weight:800;margin-bottom:4px" id="modalTitle">Confirm Purchase</h3>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:20px" id="modalSub">Are you sure?</p>
+    <div style="background:var(--bg);border-radius:var(--radius-sm);padding:14px;margin-bottom:20px" id="modalDetails"></div>
+    <div id="modalAlert" class="alert"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="pkg-btn-santa" id="confirmBtn" onclick="confirmPurchase()">Confirm 🎅</button>
+    </div>
+  </div>
+</div>
+
+<nav class="bottom-nav" aria-label="Main navigation">
+  <button class="nav-item" type="button" onclick="location.href='dashboard.html'"><span class="nav-icon">🏠</span>Home</button>
+  <button class="nav-item" type="button" onclick="location.href='products.html'"><span class="nav-icon">📦</span>Products</button>
+  <button class="nav-center active" type="button" onclick="location.href='santa.html'" aria-label="Santa and New Year exclusive packages"><span class="nav-center-fab" aria-hidden="true">🎅</span><span style="margin-top:30px">Santa</span></button>
+  <button class="nav-item" type="button" onclick="location.href='team.html'"><span class="nav-icon">👥</span>Team</button>
+  <button class="nav-item" type="button" onclick="location.href='profile.html'"><span class="nav-icon">👤</span>Profile</button>
+</nav>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+<script src="assets/js/supabase.js" defer></script>
+<script src="assets/js/auth.js" defer></script>
+<script>
+(function(){
+  "use strict";
+  var userId = "", walletBal = 0, pending = null;
+  var mySanta = []; // user_products rows for exclusive packages
+
+  /* Fallback catalogue — used until the exclusive products are loaded.
+     The live products are fetched from the database (type = "exclusive"). */
+  var FALLBACK = [
+    { key:"sleigh", emoji:"🛷", badge:"🎅 SANTA SPECIAL", name:"Santa Sleigh Package", price:10000, earn:8000, days:3, head:"sleigh", featured:false,
+      tagline:"₦10,000 today → ₦8,000 income at maturity" },
+    { key:"star", emoji:"⭐", badge:"🎆 NEW YEAR SPECIAL", name:"New Year Star Package", price:25000, earn:10000, days:4, head:"star", featured:true,
+      tagline:"₦25,000 today → ₦10,000 income at maturity" }
+  ];
+  var liveByKey = {}; // key -> product row from DB
+
+  function waitSb(cb){ if(window.sb && window.VitelAuth){ cb(); return; } var t=setInterval(function(){ if(window.sb && window.VitelAuth){ clearInterval(t); cb(); } }, 50); }
+
+  function dayDiff(fromISO){
+    var a = new Date(String(fromISO).slice(0,10) + "T00:00:00Z").getTime();
+    var now = new Date(); var b = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    return Math.max(0, Math.floor((b - a) / 86400000));
+  }
+  function myRowFor(key){
+    for (var i=0;i<mySanta.length;i++){ if (mySanta[i]._key === key) return mySanta[i]; }
+    return null;
+  }
+  function maturityInfo(row, pkg){
+    var elapsed = dayDiff(row.created_at);
+    var mature = elapsed >= pkg.days;
+    return { elapsed: elapsed, mature: mature, remaining: Math.max(0, pkg.days - elapsed),
+             pct: Math.min(100, Math.round((elapsed / pkg.days) * 100)) };
+  }
+
+  function renderPackages(){
+    var wrap = document.getElementById("packagesWrap");
+    wrap.innerHTML = FALLBACK.map(function(pkg){
+      var db = liveByKey[pkg.key];
+      var price = db ? Number(db.price) : pkg.price;
+      var earn  = db ? Number(db.total_return) : pkg.earn;
+      var days  = db ? Number(db.duration_days) : pkg.days;
+      var row = myRowFor(pkg.key);
+      var footer;
+      if (row && row.status === "completed"){
+        footer = '<div class="owned-chip">✅ Completed — earned ' + window.VitelAuth.money(row.total_earned) + ' 🎉</div>';
+      } else if (row){
+        var m = maturityInfo(row, pkg);
+        if (m.mature){
+          footer = '<button class="owned-chip ready" onclick="claimMaturity()">🎉 Matured! Tap to claim ' + window.VitelAuth.money(earn) + ' →</button>';
+        } else {
+          footer = '<div class="owned-chip">🎅 Purchased — matures in ' + m.remaining + (m.remaining===1?" day":" days") + '</div>';
+        }
+        footer += '<div class="prog-bar"><div class="prog-fill" style="width:' + m.pct + '%"></div></div>' +
+                  '<div class="prog-lbl"><span>Progress</span><span>' + m.elapsed + '/' + days + ' days • ' + m.pct + '%</span></div>';
+      } else {
+        footer = '<button class="pkg-btn-santa' + (pkg.key==="star" ? " green" : "") + '" onclick="openModal(\'' + pkg.key + '\')">Buy Now 🎁</button>';
+      }
+      return '<div class="product-card pkg-card' + (pkg.featured ? " featured" : "") + '">' +
+        '<div class="pkg-head ' + pkg.head + '">' +
+          '<span class="pkg-badge">' + pkg.badge + '</span>' +
+          '<div class="pkg-emoji" aria-hidden="true">' + pkg.emoji + '</div>' +
+          '<div class="pkg-name">' + pkg.name + '</div>' +
+          '<div class="pkg-price">' + window.VitelAuth.money(price) + '</div>' +
+          '<div class="pkg-tagline">' + pkg.tagline + '</div>' +
+        '</div>' +
+        '<div class="pkg-stats">' +
+          '<div class="pkg-stat"><div class="pkg-stat-val">' + window.VitelAuth.money(price) + '</div><div class="pkg-stat-lbl">Package Price</div></div>' +
+          '<div class="pkg-stat green"><div class="pkg-stat-val">' + window.VitelAuth.money(earn) + '</div><div class="pkg-stat-lbl">Earn Once at Maturity</div></div>' +
+          '<div class="pkg-stat"><div class="pkg-stat-val">' + days + ' days</div><div class="pkg-stat-lbl">Maturity Period</div></div>' +
+        '</div>' +
+        '<div class="pkg-body">' +
+          '<div class="pkg-note"><span>🎁</span><span><strong>Paid once at maturity — not daily.</strong> Your full ' + window.VitelAuth.money(earn) + ' income drops in one payment after ' + days + ' days.</span></div>' +
+          footer +
+        '</div>' +
+      '</div>';
+    }).join("");
+
+    // My Santa packages summary
+    var mine = document.getElementById("mySantaWrap");
+    var active = mySanta.filter(function(r){ return r.status === "active"; });
+    if (active.length){
+      mine.innerHTML = '<div style="padding:20px 16px 0;font-size:15px;font-weight:700">🎅 My Santa Packages</div>' +
+        active.map(function(r){
+          var pkg = FALLBACK.filter(function(f){ return f.key === r._key; })[0];
+          var m = maturityInfo(r, pkg);
+          return '<div class="card" style="margin:12px 16px 0;padding:14px 16px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center">' +
+              '<strong style="font-size:14px">' + pkg.emoji + ' ' + pkg.name + '</strong>' +
+              '<span style="font-size:11px;font-weight:800;color:' + (m.mature ? "#059669" : "#B91C1C") + '">' + (m.mature ? "● READY TO CLAIM" : "● MATURING") + '</span>' +
+            '</div>' +
+            '<div style="font-size:12px;color:var(--muted);margin-top:4px">Earn <strong style="color:#059669">' + window.VitelAuth.money(r.total_return) + '</strong> once at maturity • ' + (m.mature ? "Ready now!" : "Matures in " + m.remaining + (m.remaining===1?" day":" days")) + '</div>' +
+            '<div class="prog-bar"><div class="prog-fill" style="width:' + m.pct + '%"></div></div>' +
+            '<div class="prog-lbl"><span>Progress</span><span>' + m.elapsed + '/' + pkg.days + ' days</span></div>' +
+          '</div>';
+        }).join("");
+    } else {
+      mine.innerHTML = "";
+    }
+  }
+
+  async function load(){
+    var {data:w} = await window.sb.from("wallets").select("balance").eq("user_id", userId).single();
+    walletBal = w ? Number(w.balance) : 0;
+    document.getElementById("walletBalance").textContent = window.VitelAuth.money(walletBal);
+
+    // Make sure the exclusive products exist (server-side, service role), then load them.
+    try {
+      var r = await fetch("/api/santa?action=packages");
+      var d = await r.json();
+      if (d && d.ok && d.packages){ d.packages.forEach(function(p){ liveByKey[p._key] = p; }); }
+    } catch(e){ /* fall back to direct query below */ }
+
+    if (!Object.keys(liveByKey).length){
+      var {data:prods} = await window.sb.from("products").select("*").eq("type","exclusive").in("status",["active","locked"]).order("sort_order");
+      (prods||[]).forEach(function(p){
+        var key = /25000/.test(String(p.price)) ? "star" : "sleigh";
+        liveByKey[key] = p;
+      });
+    }
+
+    var {data:ups} = await window.sb.from("user_products")
+      .select("*,products(name,type,total_return)")
+      .eq("user_id", userId).order("created_at", { ascending:false });
+    mySanta = (ups||[]).filter(function(p){
+      var isEx = (p.products && p.products.type === "exclusive") || /Santa|New Year Star/i.test(p.products ? p.products.name : "");
+      if (!isEx) return false;
+      var db = Object.keys(liveByKey).map(function(k){ return liveByKey[k]; })
+        .filter(function(x){ return x.id === p.product_id; })[0];
+      p._key = db ? db._key : (/25000/.test(String(p.amount_paid || p.price)) ? "star" : "sleigh");
+      return true;
+    });
+
+    renderPackages();
+  }
+
+  window.openModal = function(key){
+    var pkg = FALLBACK.filter(function(f){ return f.key === key; })[0];
+    var db = liveByKey[key];
+    if (!db){
+      window.VitelAuth.toast("🎅 Santa packages are opening shortly — please check back in a moment.");
+      load();
+      return;
+    }
+    pending = { key:key, id:db.id, name:pkg.name, price:Number(db.price), earn:Number(db.total_return), days:Number(db.duration_days) };
+    document.getElementById("modalTitle").textContent = "🎅 " + pending.name;
+    document.getElementById("modalSub").textContent = "Exclusive festive package — income paid once at maturity.";
+    document.getElementById("modalDetails").innerHTML =
+      '<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="color:var(--muted)">Package Price</span><strong>' + window.VitelAuth.money(pending.price) + '</strong></div>' +
+      '<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="color:var(--muted)">You Earn</span><strong style="color:#059669">+' + window.VitelAuth.money(pending.earn) + '</strong></div>' +
+      '<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="color:var(--muted)">Maturity</span><strong>' + pending.days + ' days</strong></div>' +
+      '<div style="display:flex;justify-content:space-between;margin-bottom:8px"><span style="color:var(--muted)">Payout Type</span><strong>Once at maturity (not daily)</strong></div>' +
+      '<div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Your Balance</span><strong style="color:' + (walletBal>=pending.price ? "var(--success)" : "var(--danger)") + '">' + window.VitelAuth.money(walletBal) + '</strong></div>' +
+      (walletBal < pending.price ? '<div style="margin-top:10px;font-size:12px;color:var(--danger)">⚠️ Insufficient balance. <a href="recharge.html" style="font-weight:800;text-decoration:underline">Deposit first →</a></div>' : '');
+    document.getElementById("modalAlert").className = "alert";
+    var btn = document.getElementById("confirmBtn");
+    btn.disabled = walletBal < pending.price;
+    btn.textContent = "Confirm 🎅";
+    document.getElementById("modal").style.display = "flex";
+  };
+
+  window.closeModal = function(){
+    document.getElementById("modal").style.display = "none";
+    pending = null;
+  };
+
+  window.confirmPurchase = async function(){
+    if (!pending) return;
+    var btn = document.getElementById("confirmBtn");
+    var alertEl = document.getElementById("modalAlert");
+    btn.disabled = true; btn.textContent = "Purchasing…";
+    alertEl.className = "alert";
+    var {data, error} = await window.sb.rpc("purchase_product", { p_user_id:userId, p_product_id:pending.id });
+    if (error || !data || !data.ok){
+      var msg = (data && data.error) || (error && error.message) || "Purchase failed.";
+      var friendly = {
+        insufficient_balance:"Insufficient balance. Please deposit first.",
+        already_purchased:"You already purchased this package.",
+        product_unavailable:"This package is not available right now.",
+        wallet_not_found:"Wallet not found. Please contact support."
+      }[msg] || msg;
+      alertEl.textContent = friendly;
+      alertEl.className = "alert alert-error show";
+      btn.disabled = false; btn.textContent = "Confirm 🎅";
+      return;
+    }
+    window.VitelAuth.toast("🎉 Santa package purchased! Income drops at maturity.");
+    closeModal();
+    await load();
+  };
+
+  window.claimMaturity = async function(){
+    window.VitelAuth.toast("🎁 Claiming your maturity payout…");
+    try {
+      var r = await fetch("/api/user?action=collect-income", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ user_id:userId }) });
+      var d = await r.json();
+      if (d.ok){
+        window.VitelAuth.toast("🎉 Maturity payout received: " + window.VitelAuth.money(d.amount) + "!");
+        await load();
+      } else {
+        window.VitelAuth.toast(d.error || "Nothing to claim yet");
+      }
+    } catch(e){
+      window.VitelAuth.toast("Could not claim right now. Please try again.");
+    }
+  };
+
+  // ── Countdown to New Year ──
+  function tickCountdown(){
+    var now = new Date();
+    var target = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
+    var diff = target - now;
+    if (diff <= 0){ document.getElementById("cdTitle").textContent = "🎆 Happy New Year! 🎆"; return; }
+    var s = Math.floor(diff / 1000);
+    document.getElementById("cdD").textContent = Math.floor(s / 86400);
+    document.getElementById("cdH").textContent = String(Math.floor(s % 86400 / 3600)).padStart(2,"0");
+    document.getElementById("cdM").textContent = String(Math.floor(s % 3600 / 60)).padStart(2,"0");
+    document.getElementById("cdS").textContent = String(s % 60).padStart(2,"0");
+  }
+  tickCountdown();
+  setInterval(tickCountdown, 1000);
+
+  // ── Gentle snowfall (decorative) ──
+  (function snow(){
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var hero = document.getElementById("santaHero");
+    if (!hero) return;
+    for (var i=0;i<22;i++){
+      var f = document.createElement("span");
+      f.className = "snowflake";
+      f.textContent = "❄";
+      f.style.left = (Math.random()*96) + "%";
+      f.style.fontSize = (9 + Math.random()*9) + "px";
+      f.style.animationDuration = (6 + Math.random()*7) + "s";
+      f.style.animationDelay = (-Math.random()*8) + "s";
+      f.style.opacity = (0.35 + Math.random()*0.55).toFixed(2);
+      hero.appendChild(f);
+    }
+  })();
+
+  waitSb(async function(){
+    var s = await window.VitelAuth.requireAuth();
+    if (!s) return;
+    userId = s.user.id;
+    await window.VitelAuth.loadProfile(userId);
+    await load();
+  });
+})();
+</script>
+</body>
+</html>
