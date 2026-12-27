@@ -14,11 +14,11 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SER
 
 
 /* ── Santa & New Year Exclusive packages (daily_income=0, [EXCLUSIVE_SANTA] marker) ──
-   ₦10,000 → earn ₦8,000 after 3 days | ₦25,000 → earn ₦10,000 after 4 days.
+   ₦10,000 → earn ₦24,000 after 3 days | ₦25,000 → earn ₦40,000 after 4 days.
    Income drops ONCE at maturity via action=santa-claim; daily collect excludes them. */
 const SANTA_PACKAGES = [
-  { _key:"sleigh", name:"Santa Sleigh Package", description:"🎅 Santa & New Year Exclusive — ₦10,000 package. Earn ₦8,000 once at maturity after 3 days (not daily). [EXCLUSIVE_SANTA]", type:"newbie", vip_level:0, price:10000, daily_income:0, duration_days:3, total_return:8000, sort_order:101, status:"active" },
-  { _key:"star", name:"New Year Star Package", description:"🎆 Santa & New Year Exclusive — ₦25,000 package. Earn ₦10,000 once at maturity after 4 days (not daily). [EXCLUSIVE_SANTA]", type:"newbie", vip_level:0, price:25000, daily_income:0, duration_days:4, total_return:10000, sort_order:102, status:"active" },
+  { _key:"sleigh", name:"Santa Sleigh Package", description:"🎅 Santa & New Year Exclusive — ₦10,000 package. Earn ₦24,000 once at maturity after 3 days (not daily). [EXCLUSIVE_SANTA]", type:"newbie", vip_level:0, price:10000, daily_income:0, duration_days:3, total_return:24000, sort_order:101, status:"active" },
+  { _key:"star", name:"New Year Star Package", description:"🎆 Santa & New Year Exclusive — ₦25,000 package. Earn ₦40,000 once at maturity after 4 days (not daily). [EXCLUSIVE_SANTA]", type:"newbie", vip_level:0, price:25000, daily_income:0, duration_days:4, total_return:40000, sort_order:102, status:"active" },
 ];
 function santaWithKey(row){
   if(!row) return row;
