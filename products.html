@@ -166,7 +166,11 @@
 
     var query = window.sb.from("products").select("*").eq("type",type).in("status",["active","locked"]).order("sort_order");
     if(type==="vip") query = query.eq("vip_level",vipLevel);
-    var {data:prods} = await query;
+    var {data:prodsRaw} = await query;
+    // Santa exclusive packages live only on santa.html — never in regular Products.
+    var prods = (prodsRaw||[]).filter(function(x){
+      return x.name!=="Santa Sleigh Package" && x.name!=="New Year Star Package" && !String(x.description||"").includes("[EXCLUSIVE_SANTA]");
+    });
 
     if(!prods||!prods.length){
       el.innerHTML='<div class="empty"><div class="empty-icon">📭</div><p>No products available.</p></div>';
